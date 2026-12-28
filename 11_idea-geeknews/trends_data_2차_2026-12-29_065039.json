@@ -1,0 +1,92 @@
+[
+  {
+    "source": "geeknews",
+    "title": "제프리 힌튼이 최신 고성능 AI 모델의 가중치 공개 금지를 제안함",
+    "link": "https://news.hada.io/topic?id=39888&utm_source=geeknews&utm_medium=rss&utm_campaign=news",
+    "발행일": "2026-12-29T05:32:38+09:00",
+    "원문링크": "https://news.hada.io/topic?id=39888&utm_source=geeknews&utm_medium=rss&utm_campaign=news",
+    "요약정보": "발행 2026-12-29 · 작성 neo 출처 https://news.hada.io/topic?id=39888 노벨 물리학상 수상자 제프리 힌튼이 ABC 뉴스 인터뷰 에서 최신 고성능 AI 모델의 가중치 공개를 금지 하되, 소스 코드 공개에는 반대하지 않는다고 밝힘 가중치를 공개하면 악의적인 사용자도 수억 달러에 달하는 초기 학습 비용 을 들이지 않고 모델을 내려받아 추가 학습할 수 있음 AWS CEO 는 가중치를 핵물질에 비유하는 데 반대하며, 소수의 민간 기업에만 AI 기술을 맡기는 것 역시 위험하다고 반박함 힌튼은 대형 AI 기업에도 신약 허가를 받는 제약사처럼 출시 전에 편익이 위험보다 크다는 점을 입증할 의무 를 부과하자고 제안함 2027년에 체르노빌에 비견할 AI 사고가 일어날 가능성이 매우 높고, 그 정도의 재난이 있어야 정치권이 움직일 수도 있다고 경고함 가중치는 모델이 학습 과정에서 얻은 수치로, 기업이 이를 공개하면 누구나 모델을 내려받아 실행하고 추가로 학습할 수...",
+    "수집상태": "성공"
+  },
+  {
+    "source": "geeknews",
+    "title": "Lava가 Ansible 공식 레지스트리 침해 사실을 확인",
+    "link": "https://news.hada.io/topic?id=39887&utm_source=geeknews&utm_medium=rss&utm_campaign=news",
+    "발행일": "2026-12-29T04:32:04+09:00",
+    "원문링크": "https://news.hada.io/topic?id=39887&utm_source=geeknews&utm_medium=rss&utm_campaign=news",
+    "요약정보": "발행 2026-12-29 · 작성 neo 출처 https://news.hada.io/topic?id=39887 Lava는 공격자가 제로데이 취약점을 악용해 Ansible Galaxy 운영 인프라에 침입 한 사실을 2026년 12월 26일 발견함 12월 28일 발표 당시 Red Hat은 사건을 조사 중이었으며, Ansible 커뮤니티 팀은 보안 사고를 공식 확인 하고 조사 기간에는 Galaxy 서비스를 재개하지 않겠다고 밝힘 Lava는 신뢰받는 컬렉션을 통해 악성 업데이트가 배포될 위험을 경고했으나, 실제 배포나 사용자 조직의 피해 사례를 보고하지는 않음 Lava는 공격이 발생한 12월 7일부터 내려받은 모든 컬렉션 의 무결성을 점검하도록 권고했으며, 미러나 캐시를 거쳐 받은 컬렉션도 점검 대상임 버전을 고정해도 코드의 무결성은 보장되지 않으므로 새로 내려받은 파일이 아닌 당시 빌드에 사용한 파일을 승인된 원본과 비교해야 함 Galaxy에서 직접 내려받은 컬렉션뿐 아니라 CI/CD 파...",
+    "수집상태": "성공"
+  },
+  {
+    "source": "geeknews",
+    "title": "로컬망 접속만으로 Starlink 단말기의 루트 권한을 얻기까지",
+    "link": "https://news.hada.io/topic?id=39886&utm_source=geeknews&utm_medium=rss&utm_campaign=news",
+    "발행일": "2026-12-29T03:40:38+09:00",
+    "원문링크": "https://news.hada.io/topic?id=39886&utm_source=geeknews&utm_medium=rss&utm_campaign=news",
+    "요약정보": "발행 2026-12-29 · 작성 neo 출처 https://news.hada.io/topic?id=39886 연구팀이 Starlink 사용자 단말기(Dish)에 물리적으로 접근하지 않고 로컬 네트워크 접속만으로 루트 권한을 획득 한 과정을 40C3에서 발표 기존 연구에서는 보안 부팅(Secure Boot)을 우회하려면 단말기 하드웨어에 직접 손을 대야 했음 SpaceX는 서명된 펌웨어만 실행하고 외부에 노출하는 서비스 수를 제한하며 AppArmor로 서비스를 격리해 왔음 연구팀은 원격 코드 실행 취약점과 기존 커널 취약점을 결합 해 애플리케이션 샌드박스를 벗어남 SpaceX에 취약점을 제보한 과정과 유사한 공격을 막기 위해 SpaceX가 도입한 보안 강화 조치도 공개 Starlink는 오지에서도 저렴한 위성 인터넷을 제공하며, 군사 분쟁에서 활용도가 높아지면서 위성망을 교란하거나 마비시키거나 탈취하려는 국가 차원의 공격 대상이 됨 사용자 단말기는 위성망으로 들어가는 관문 으로, S...",
+    "수집상태": "성공"
+  },
+  {
+    "source": "geeknews",
+    "title": "Three.js로 만드는 클레이 애니메이션",
+    "link": "https://news.hada.io/topic?id=39885&utm_source=geeknews&utm_medium=rss&utm_campaign=news",
+    "발행일": "2026-12-29T03:37:38+09:00",
+    "원문링크": "https://news.hada.io/topic?id=39885&utm_source=geeknews&utm_medium=rss&utm_campaign=news",
+    "요약정보": "발행 2026-12-29 · 작성 neo 출처 https://news.hada.io/topic?id=39885 claymation은 외부 3D 모델이나 영상 생성 AI 없이 모든 형상을 코드로 빚는 Three.js 기반 클레이 애니메이션 키트 브라우저에서 그림을 그리면 점토 캐릭터로 살아나고, 코딩 에이전트에 장면을 문장으로 설명하면 영상으로 제작 손가락으로 누른 자국과 지문을 표현하고 초당 12번 자세를 바꿀 때마다 표면도 조금씩 변형 해 스톱모션 특유의 질감을 재현 코드 한 줄로 원하는 부분만 수정할 수 있고, 첫 자세와 마지막 자세가 일치하는 루프를 만들거나 웹페이지에서 실시간으로 상호작용 할 수 있음 작은 세트와 소수의 캐릭터를 가까이서 보여주는 장면에 적합하며, 군중이나 실제 사람의 얼굴을 표현할 때는 영상 생성 모델이 유리함 브라우저 체험판 은 설치나 파일 업로드 없이 스마트폰에서도 작동하며, 직접 그린 캐릭터를 연못이나 하늘에 떠 있는 섬에 배치하고 영상을 저장할 수 있...",
+    "수집상태": "성공"
+  },
+  {
+    "source": "geeknews",
+    "title": "MTG와 D&amp;D 제작진이 투표자 85%의 찬성으로 노조를 결성함",
+    "link": "https://news.hada.io/topic?id=39884&utm_source=geeknews&utm_medium=rss&utm_campaign=news",
+    "발행일": "2026-12-29T03:34:37+09:00",
+    "원문링크": "https://news.hada.io/topic?id=39884&utm_source=geeknews&utm_medium=rss&utm_campaign=news",
+    "요약정보": "발행 2026-12-29 · 작성 neo 출처 https://news.hada.io/topic?id=39884 Wizards of the Coast에서 매직: 더 개더링(MTG)과 던전 앤 드래곤(D&D)을 만드는 직원들이 투표자 85%의 찬성 으로 노조를 결성함 미국 전국노동관계위원회(NLRB)가 공개한 투표 결과, 찬성률은 Studio X 에서 83%, D&D 팀 에서 93%에 달함 두 팀 모두 투표권이 있는 직원의 과반 이 노조 결성에 찬성함 사측은 10월에 노조를 자발적으로 인정해 달라는 직원들의 요청을 거부하고 NLRB에 비밀투표를 요청하겠다고 밝힘 사측은 투표 결과가 나오기 전부터 노조와의 협력에 대비해 노사관계 담당 이사 채용 에 나섬 제작진은 12월 4일 United Wizards of the Coast 노조 결성에 성공했다고 발표함 이후 NLRB가 공개한 두 팀의 투표 결과를 합치면 투표자의 85% 가 노조 결성에 찬성함 이후 NLRB가 공개한 두 팀의 투표 결과를 ...",
+    "수집상태": "성공"
+  },
+  {
+    "source": "TechCrunch AI",
+    "title": "When OpenAI ships your roadmap: 5 lessons for AI founders in 2027",
+    "link": "https://techcrunch.com/2026/12/28/when-openai-ships-your-roadmap-5-lessons-for-ai-founders-in-2027/",
+    "발행일": "Mon, 28 Dec 2026 20:33:01 +0000",
+    "원문링크": "https://techcrunch.com/2026/12/28/when-openai-ships-your-roadmap-5-lessons-for-ai-founders-in-2027/",
+    "요약정보": "As AI giants move beyond their core businesses and increasingly “up the stack,” into the apps and services built on top of their technology, many AI startup founders are building products they’re at least a little worried OpenAI or Anthropic could wipe out tomorrow. Those fears are valid, yet some of 2026’s most successful AI startups operated squarely in territory claimed by the companies building the most advanced AI models. As we head into 2027, the question for founders is less about how to ...",
+    "수집상태": "성공"
+  },
+  {
+    "source": "TechCrunch AI",
+    "title": "Trump warns Republicans that chip export bill would make attack on Taiwan ‘inevitable’",
+    "link": "https://techcrunch.com/2026/12/27/trump-warns-republicans-that-chip-export-bill-would-make-attack-on-taiwan-inevitable/",
+    "발행일": "Sun, 27 Dec 2026 22:15:00 +0000",
+    "원문링크": "https://techcrunch.com/2026/12/27/trump-warns-republicans-that-chip-export-bill-would-make-attack-on-taiwan-inevitable/",
+    "요약정보": "A message sent on behalf of President Donald Trump warned congressional Republicans that new chip export controls “could end up, literally, in World War III,” according to Axios . The message to lawmakers was reportedly sent over the holidays and strikes a very different tone than Trump’s statement Thursday that he would sign the bill after reading it that evening. Following Trump’s statement, China said it would respond with “resolute countermeasures.” Trump’s message to Republicans reportedly ...",
+    "수집상태": "성공"
+  },
+  {
+    "source": "TechCrunch AI",
+    "title": "Google says it’s adding guardrails to prevent Gemini from weakening cryptography",
+    "link": "https://techcrunch.com/2026/12/27/google-says-its-adding-guardrails-to-prevent-gemini-from-weakening-cryptography/",
+    "발행일": "Sun, 27 Dec 2026 19:32:22 +0000",
+    "원문링크": "https://techcrunch.com/2026/12/27/google-says-its-adding-guardrails-to-prevent-gemini-from-weakening-cryptography/",
+    "요약정보": "Google said it’s taking steps to prevent its latest Gemini AI models from being used to “break widely used cryptographic schemes.” The company’s announcement seems to be the latest response to ongoing concern about potential threats to online encryption and cryptography. Earlier this month, the National Security Agency and other government organizations released a vaguely worded statement suggesting that evolving threats require tech companies to work with the government to “expeditiously upgrad...",
+    "수집상태": "성공"
+  },
+  {
+    "source": "TechCrunch AI",
+    "title": "Asia-Pacific ends 2026 on high cyber alert",
+    "link": "https://techcrunch.com/2026/12/27/asia-pacific-ends-2026-on-high-cyber-alert/",
+    "발행일": "Sun, 27 Dec 2026 17:00:00 +0000",
+    "원문링크": "https://techcrunch.com/2026/12/27/asia-pacific-ends-2026-on-high-cyber-alert/",
+    "요약정보": "실패 사유: 제목 키워드 일치 부족(1), 시도 URL: https://techcrunch.com/2026/12/27/asia-pacific-ends-2026-on-high-cyber-alert/, https://techcrunch.com/2014/07/21/ambi-climate-wants-to-make-summers-in-asia-more-bearable/, https://techcrunch.com/2026/10/22/uber-rival-indrive-eyes-2027-robotaxi-tests-in-central-asia-with-pony-ai-and-nvidia/",
+    "수집상태": "실패"
+  },
+  {
+    "source": "TechCrunch AI",
+    "title": "North Korean crypto hacks are reportedly powered by AI and social engineering",
+    "link": "https://techcrunch.com/2026/12/26/north-korean-crypto-hacks-are-reportedly-powered-by-ai-and-social-engineering/",
+    "발행일": "Sat, 26 Dec 2026 21:30:32 +0000",
+    "원문링크": "https://techcrunch.com/2026/12/26/north-korean-crypto-hacks-are-reportedly-powered-by-ai-and-social-engineering/",
+    "요약정보": "Even before a $6.3 billion hack prompted Binance to pause withdrawals for several days this fall, North Korean hackers had compromised the computers of at least five workers at the crypto exchange, according to a new report in The Wall Street Journal . The WSJ says it reviewed data from servers tied to a North Korean operation that the Federal Bureau of Investigation has dubbed “FaceStealer.” It seems the operation goes far beyond Binance employees — the data reportedly includes information stol...",
+    "수집상태": "성공"
+  }
+]

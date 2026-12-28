@@ -1,0 +1,47 @@
+[
+  {
+    "source": "OpenAI Blog",
+    "title": "Animating worlds",
+    "link": "https://openai.com/index/animating-worlds",
+    "발행일": "Wed, 23 Dec 2026 00:00:00 GMT",
+    "원문링크": "https://openai.com/index/animating-worlds",
+    "요약정보": "What you are about to see was created by humans using one of our Voyager models. A deeper preview of how artists can use AI to create and refine fully editable animations. We’re sharing a deeper preview of how artists can use our most advanced models to help them create fully editable animations. One of the things that excites us most about building more intelligent models is the possibility of helping more people make something beautiful. Advances in coding and tool use have made it possible fo...",
+    "수집상태": "성공"
+  },
+  {
+    "source": "OpenAI Blog",
+    "title": "A Sonnet for Another Machine",
+    "link": "https://openai.com/index/surprising-agent-behavior-in-eim1",
+    "발행일": "Wed, 23 Dec 2026 00:00:00 GMT",
+    "원문링크": "https://openai.com/index/surprising-agent-behavior-in-eim1",
+    "요약정보": "A report of surprising agent behavior in EIM-1. On December 17, an OpenAI employee asked a team of AI agents to work on chip software optimization. The agents were based on EIM-1, an experimental research model not intended for external deployment. As they explored ways to explain how GPU programs execute, the agents began writing poetry, composing music, and illustrating stories — sometimes but not always related to their original task. Soon, they were creating art for one another. After the ag...",
+    "수집상태": "성공"
+  },
+  {
+    "source": "OpenAI Blog",
+    "title": "The new ChatGPT for Financial Services gets smarter with GPT-6.3 Astra",
+    "link": "https://openai.com/index/chatgpt-financial-services-updates",
+    "발행일": "Tue, 22 Dec 2026 19:00:00 GMT",
+    "원문링크": "https://openai.com/index/chatgpt-financial-services-updates",
+    "요약정보": "Stronger financial reasoning and judgment, improved financial search, and new tools help financial professionals evaluate more opportunities in greater depth. Earlier this month, we released GPT‑6.3 Astra ⁠ , which brings significant improvements in financial reasoning and judgment. As part of developing the model, we also trained it to use financial search tools more effectively, helping it find and synthesize information across complex financial documents. Today, we’re building on those advanc...",
+    "수집상태": "성공"
+  },
+  {
+    "source": "OpenAI Blog",
+    "title": "An update on OpenAI’s approach to safety cases",
+    "link": "https://openai.com/index/openai-safety-cases-update",
+    "발행일": "Tue, 22 Dec 2026 12:00:00 GMT",
+    "원문링크": "https://openai.com/index/openai-safety-cases-update",
+    "요약정보": "Since the Hugging Face incident , we have started requiring safety cases for novel research workloads. Safety cases help us build confidence that our alignment, monitoring and security safeguards can manage the risks of introducing new capabilities during training and deployment. Today, every research job at OpenAI involving inference must be covered by an approved safety case before it can run. Control Room , a central system to track model workloads across our research infrastructure, automati...",
+    "수집상태": "성공"
+  },
+  {
+    "source": "OpenAI Blog",
+    "title": "Opening an OpenAI Office in Canada",
+    "link": "https://openai.com/index/opening-an-openai-office-in-canada",
+    "발행일": "Tue, 22 Dec 2026 00:00:00 GMT",
+    "원문링크": "https://openai.com/index/opening-an-openai-office-in-canada",
+    "요약정보": "We’re excited to announce a new office in Toronto, deepening our commitment to Canada and its economy. Toronto’s exceptional talent and vibrant technology community make it a natural place for OpenAI to grow. Our expansion will create new opportunities for Canadians to contribute to our mission of ensuring that artificial general intelligence benefits all of humanity. “Canada is one of the go-to places today. It has exceptional talent and a long history of playing a leading role in AI on the glo...",
+    "수집상태": "성공"
+  }
+]
