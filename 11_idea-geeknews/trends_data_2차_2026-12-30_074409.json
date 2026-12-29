@@ -1,0 +1,92 @@
+[
+  {
+    "source": "geeknews",
+    "title": "인터넷 아카이브에 레이브 테이프 1,700개가 올라옴",
+    "link": "https://news.hada.io/topic?id=39963&utm_source=geeknews&utm_medium=rss&utm_campaign=news",
+    "발행일": "2026-12-30T06:31:32+09:00",
+    "원문링크": "https://news.hada.io/topic?id=39963&utm_source=geeknews&utm_medium=rss&utm_campaign=news",
+    "요약정보": "발행 2026-12-30 · 작성 neo 출처 https://news.hada.io/topic?id=39963 인터넷 아카이브 에 1988~1995년 레이브 테이프 1,700개 가 MP3로 공개됨 날짜와 행사명, 장소를 파일명에 넣고 전체 녹음을 시간순으로 정리함 모든 트랙에 ID3 태그를 채우고 구할 수 있었던 당시 행사 전단을 MP3 앨범 아트로 넣음 트랙 번호는 원래 테이프 세트가 발매됐을 때의 수록 순서를 따름 1988~1991년 모음의 70번 트랙에는 U2가 부른 〈Night and Day〉의 희귀한 리믹스가 실림 인터넷 아카이브의 기존 레이브 테이프 컬렉션 에 1988~1995년 레이브 테이프 1,700개 를 MP3로 모은 새 컬렉션 이 더해짐 파일명에 날짜, 행사명, 장소 를 일관된 형식으로 기록하고 전체 녹음을 시간순으로 정리함 모든 MP3에 ID3 태그를 채우고 당시 행사 전단을 구할 수 있는 경우에는 전단 이미지를 앨범 아트로 넣음 테이프를 디지털로 변환해 공유한 ...",
+    "수집상태": "성공"
+  },
+  {
+    "source": "geeknews",
+    "title": "바이브 코딩으로 만든 프로젝트는 오픈소스라도 믿지 말라",
+    "link": "https://news.hada.io/topic?id=39962&utm_source=geeknews&utm_medium=rss&utm_campaign=news",
+    "발행일": "2026-12-30T05:39:44+09:00",
+    "원문링크": "https://news.hada.io/topic?id=39962&utm_source=geeknews&utm_medium=rss&utm_campaign=news",
+    "요약정보": "발행 2026-12-30 · 작성 neo 출처 https://news.hada.io/topic?id=39962 오픈소스의 장점은 누구나 코드를 읽을 수 있다는 것이지만, 누군가 실제로 코드를 검토했다는 보장은 없음 GitHub에 매일 수많은 도구와 애플리케이션이 등장하는 가운데, 프로그래밍을 할 줄 모르는 사람이 바이브 코딩으로 만든 프로젝트도 많아지고 있음 코드의 오류를 잘 찾아내는 AI 도구가 정작 코드를 생성할 때는 심각한 오류를 만들어내기도 함 특히 제작자조차 자신이 만든 소프트웨어의 코드를 이해하지 못하는 상황 이 문제 참여자가 많은 오픈소스 프로젝트에서도 다른 사람이 작성한 코드를 꼼꼼히 읽는 개발자는 드물며, 시간 부족으로 검토를 생략하기도 함 OpenBSD 처럼 품질과 보안을 중시하는 프로젝트는 새로운 커밋을 받아들이기 전에 코드를 검토함 바이브 코딩으로 만든 소프트웨어를 신뢰하려면 제작자가 코드를 이해할 역량이 있는지 , 실제로 어떤 방식으로 코드 리뷰를 거쳤는지 확...",
+    "수집상태": "성공"
+  },
+  {
+    "source": "geeknews",
+    "title": "사용자 모르게 답변을 제한한 Anthropic을 믿을 수 없는 이유",
+    "link": "https://news.hada.io/topic?id=39961&utm_source=geeknews&utm_medium=rss&utm_campaign=news",
+    "발행일": "2026-12-30T05:36:44+09:00",
+    "원문링크": "https://news.hada.io/topic?id=39961&utm_source=geeknews&utm_medium=rss&utm_campaign=news",
+    "요약정보": "발행 2026-12-30 · 작성 neo 출처 https://news.hada.io/topic?id=39961 내일 아침 10시에 공급자가 여러분과의 계약을 끊는다면 무슨 일이 벌어질까? 사용자가 무엇을 연구할지 걱정된다는 이유로 가끔 슬라이드 위의 세포 몇 개를 지워 버리는 현미경을 샀다고 상상해 보자. 어떤 실험을 다시 해야 하는지 어떻게 알아낼 수 있을까? 6월에 했던 작업 중 무엇을 12월에 다시 검토해야 하는지 어떻게 알 수 있을까? 재위탁 업체가 고객 데이터를 얼마나 오래 보관하느냐는 질문을 찾아보자. 공급자가 그 약속을 어겼을 때 우리는 어떻게 알아낼 수 있을까? 공급자가 결과물을 조용히 바꿔 놓고 그 사실을 몇 달 뒤에야 알아차릴 수도 있다면, 이미 고객에게 납품한 결과물을 어떻게 책임질 것인가?",
+    "수집상태": "성공"
+  },
+  {
+    "source": "geeknews",
+    "title": "380kv.eu - 유럽의 전력 현황을 국가별로 보여주는 실시간 지도",
+    "link": "https://news.hada.io/topic?id=39960&utm_source=geeknews&utm_medium=rss&utm_campaign=news",
+    "발행일": "2026-12-30T04:31:30+09:00",
+    "원문링크": "https://news.hada.io/topic?id=39960&utm_source=geeknews&utm_medium=rss&utm_campaign=news",
+    "요약정보": "발행 2026-12-30 · 작성 neo 출처 https://news.hada.io/topic?id=39960 380kv.eu에서 유럽 국가를 선택하면 해당 국가의 전력 현황을 실시간 지도 로 볼 수 있음 첫 화면에 유럽 39개국 의 이름과 두 글자 국가 코드를 함께 표시함 독일, 프랑스, 스페인 등 27개국에는 별도 상태 표시가 없음 크로아티아, 헝가리 등 7개국은 미리보기 로 표시함 영국, 핀란드, 폴란드 등 5개국은 380kv.eu가 직접 만든 지도가 아님을 명시함 380kv.eu 첫 화면에서 유럽 39개국 중 하나를 선택하면 해당 국가의 전력 현황을 실시간 지도로 볼 수 있음 네덜란드(NL), 독일(DE), 프랑스(FR) 등 27개국 에는 국가명과 두 글자 코드 외에 별도 상태 표시가 없음 미리보기(preview) 7개국은 크로아티아, 에스토니아, 헝가리, 라트비아, 리투아니아, 루마니아, 슬로바키아 외부 제작(not ours) 5개국은 영국, 보스니아 헤르체고비나, 핀란드,...",
+    "수집상태": "성공"
+  },
+  {
+    "source": "geeknews",
+    "title": "수체 위 GLₙ의 랭글랜즈 상호성과 대 리만 가설을 다룬 익명의 Lean 코드",
+    "link": "https://news.hada.io/topic?id=39959&utm_source=geeknews&utm_medium=rss&utm_campaign=news",
+    "발행일": "2026-12-30T03:36:24+09:00",
+    "원문링크": "https://news.hada.io/topic?id=39959&utm_source=geeknews&utm_medium=rss&utm_campaign=news",
+    "요약정보": "발행 2026-12-30 · 작성 neo 출처 https://news.hada.io/topic?id=39959 익명의 작성자가 constantterm/gln 저장소의 Challenge.lean 에 수체 위 GLₙ의 랭글랜즈 상호성 과 대 리만 가설을 함께 담음 같은 범위의 라마누잔 추측과 셀베르그 추측도 다룸 고윳값이 λ = 1/4인 마스 형식의 대수성 도 포함 모티브에 대한 리만 가설과 보형성, 아벨 다양체에 대한 퐁텐-마주르 추측까지 다룸 README는 각 주제를 나열하지만 증명 완성 여부나 검증 결과 는 명시하지 않음 수체 위의 일반선형군 GLₙ 을 대상으로 랭글랜즈 상호성, 라마누잔 추측, 셀베르그 추측을 다룸 마스 형식(Maass forms)의 대수성은 고윳값이 λ = 1/4인 경우를 명시함 대 리만 가설(Grand Riemann Hypothesis) 과 별도로 모티브에 대한 리만 가설과 보형성을 열거함 퐁텐-마주르 추측은 아벨 다양체를 대상으로 함",
+    "수집상태": "성공"
+  },
+  {
+    "source": "TechCrunch AI",
+    "title": "XPeng CEO says humanoid robots could become more profitable than its cars",
+    "link": "https://techcrunch.com/2026/12/29/xpeng-ceo-says-humanoid-robots-could-become-more-profitable-than-its-cars/",
+    "발행일": "Tue, 29 Dec 2026 20:15:00 +0000",
+    "원문링크": "https://techcrunch.com/2026/12/29/xpeng-ceo-says-humanoid-robots-could-become-more-profitable-than-its-cars/",
+    "요약정보": "Chinese electric vehicle maker XPeng is betting that humanoid robots will be bigger than its car business — and sooner than some might expect. XPeng founder and CEO Xiaopeng told TechCrunch in an exclusive interview that he expects the company’s humanoid robotics business to generate more profit than its automotive business within three to four years. It’s an ambitious aim for the automaker as it enters the humanoid robotics market, a nascent industry that has become increasingly crowded with st...",
+    "수집상태": "성공"
+  },
+  {
+    "source": "TechCrunch AI",
+    "title": "Nvidia’s biggest startup bets since 2023, from AI labs to robots",
+    "link": "https://techcrunch.com/2026/12/29/nvidias-ai-empire-a-look-at-its-top-startup-investments/",
+    "발행일": "Tue, 29 Dec 2026 16:05:00 +0000",
+    "원문링크": "https://techcrunch.com/2026/12/29/nvidias-ai-empire-a-look-at-its-top-startup-investments/",
+    "요약정보": "No company has capitalized on the AI revolution more dramatically than Nvidia. Its revenue, profitability, and cash reserves have skyrocketed since the introduction of ChatGPT over four years ago — and the many competitive generative AI services that have launched since. That’s why when Nvidia found itself embroiled in crisis at the end of 2026, the reverberations extended far beyond the company itself. Nvidia’s high-performance GPUs power the most influential technology companies in the world, ...",
+    "수집상태": "성공"
+  },
+  {
+    "source": "TechCrunch AI",
+    "title": "AI will get cheaper to use, and pricier to build, in 2027",
+    "link": "https://techcrunch.com/2026/12/29/ai-will-get-cheaper-to-use-and-pricier-to-build-in-2027/",
+    "발행일": "Tue, 29 Dec 2026 15:45:00 +0000",
+    "원문링크": "https://techcrunch.com/2026/12/29/ai-will-get-cheaper-to-use-and-pricier-to-build-in-2027/",
+    "요약정보": "Frontier labs and infrastructure providers are betting enormous amounts of capital on future demand for AI, yet increasingly capable open-weight models and more efficient inference could make intelligence itself increasingly cheap. The question in 2027 will be whether AI companies can keep growing usage without eroding the economics that justified their investments in the first place. We’re already seeing signs that the Jevons paradox that has underpinned the entire AI boom — the idea that as a ...",
+    "수집상태": "성공"
+  },
+  {
+    "source": "TechCrunch AI",
+    "title": "AI’s gift to workers in 2027 could be more security holes to patch",
+    "link": "https://techcrunch.com/2026/12/28/ais-gift-to-workers-in-2027-could-be-more-security-holes-to-patch/",
+    "발행일": "Mon, 28 Dec 2026 22:30:28 +0000",
+    "원문링크": "https://techcrunch.com/2026/12/28/ais-gift-to-workers-in-2027-could-be-more-security-holes-to-patch/",
+    "요약정보": "The year started off awash in tech layoffs, including Amazon’s January announcement that it would cut about 16,000 corporate jobs . But looking back, the picture doesn’t scream job apocalypse, at least not yet. It’s true that plenty of jobs were cut. tech employers announced 178,450 job cuts through November, up 16%, according to Challenger, Gray & Christmas. But not all were pinned on AI. (At least, some companies appeared to grow savvier about not blaming it as anger over AI layoffs ballooned ...",
+    "수집상태": "성공"
+  },
+  {
+    "source": "TechCrunch AI",
+    "title": "Can a word-guessing game keep AI under control?",
+    "link": "https://techcrunch.com/2026/12/28/openai-thinks-perplexity-could-help-put-a-speed-limit-on-ai-researchers-see-some-blind-spots/",
+    "발행일": "Mon, 28 Dec 2026 21:27:00 +0000",
+    "원문링크": "https://techcrunch.com/2026/12/28/openai-thinks-perplexity-could-help-put-a-speed-limit-on-ai-researchers-see-some-blind-spots/",
+    "요약정보": "When OpenAI released o1 in 2024, the model was noticeably better than GPT-4o at working through complex math and coding problems. Yet the two models looked identical by one measure OpenAI now wants to use to pace AI development. That measure, known as perplexity, tracks how well an AI model predicts what comes next in a passage of text. According to a preliminary analysis by the AI evaluation group METR, the base models behind GPT-4o and o1 finished their first stage of training with the exact s...",
+    "수집상태": "성공"
+  }
+]

@@ -1,0 +1,92 @@
+[
+  {
+    "source": "ByteByteGo",
+    "title": "How Meta’s Andromeda Evaluates More Than a Billion Ads per Second",
+    "link": "https://blog.bytebytego.com/p/how-metas-andromeda-evaluates-more",
+    "발행일": "Mon, 28 Dec 2026 16:30:59 GMT",
+    "원문링크": "https://blog.bytebytego.com/p/how-metas-andromeda-evaluates-more",
+    "요약정보": "Google Antigravity is made for how you actually ship software now. Built with Google’s frontier Gemini models, it lets you direct autonomous agents to plan changes, write code, run terminal commands, and verify their work in a real browser. Review inspectable plans and diffs as you go, from weekend prototypes to production codebases. Get started today. Rate Limits and Terms apply. Try Google Antigravity Imagine you are scrolling through Instagram and come across an advertisement for a particular...",
+    "수집상태": "성공"
+  },
+  {
+    "source": "ByteByteGo",
+    "title": "The Different Database Shapes and Why They Exist",
+    "link": "https://blog.bytebytego.com/p/the-different-database-shapes-and",
+    "발행일": "Thu, 24 Dec 2026 16:30:54 GMT",
+    "원문링크": "https://blog.bytebytego.com/p/the-different-database-shapes-and",
+    "요약정보": "Let’s say you run a music app with 10 million playlists. When a listener opens a playlist, you need to show the songs in the order they chose. To serve this requirement, you could store each playlist as an ordered list of song IDs. Now imagine that a particular record label withdraws a song. You want to notify all the users whose playlist contains that song. You know the song ID, but how do you find the playlists? As things stand, you might have to open all 10 million lists. You could speed up t...",
+    "수집상태": "성공"
+  },
+  {
+    "source": "ByteByteGo",
+    "title": "How To Make A Stronger Model By Stitching Together Multiple Models",
+    "link": "https://blog.bytebytego.com/p/how-to-make-a-stronger-model-by-stitching",
+    "발행일": "Tue, 22 Dec 2026 16:30:46 GMT",
+    "원문링크": "https://blog.bytebytego.com/p/how-to-make-a-stronger-model-by-stitching",
+    "요약정보": "Google Antigravity is made for how you actually ship software now. Built with Google’s frontier Gemini models, it lets you direct autonomous agents to plan changes, write code, run terminal commands, and verify their work in a real browser. Review inspectable plans and diffs as you go, from weekend prototypes to production codebases. Get started today. Rate Limits and Terms apply. Try Google Antigravity Model merging is a process by which you can create a new model by combining the weights or la...",
+    "수집상태": "성공"
+  },
+  {
+    "source": "ByteByteGo",
+    "title": "EP237: Top AI Lab Model Families",
+    "link": "https://blog.bytebytego.com/p/ep237-top-ai-lab-model-families",
+    "발행일": "Sat, 19 Dec 2026 16:31:17 GMT",
+    "원문링크": "https://blog.bytebytego.com/p/ep237-top-ai-lab-model-families",
+    "요약정보": "Google Antigravity is made for how you actually ship software now. Built with Google’s frontier Gemini models, it lets you direct autonomous agents to plan changes, write code, run terminal commands, and verify their work in a real browser. Review inspectable plans and diffs as you go, from weekend prototypes to production codebases. Get started today. Rate Limits and Terms apply. Try Google Antigravity This week’s system design refresher: 12 Top Skills for Building AI Agents Top AI Lab Model Fa...",
+    "수집상태": "성공"
+  },
+  {
+    "source": "ByteByteGo",
+    "title": "FanOut and FanIn: Two Shapes of Distribution",
+    "link": "https://blog.bytebytego.com/p/fanout-and-fanin-two-shapes-of-distribution",
+    "발행일": "Thu, 17 Dec 2026 16:30:41 GMT",
+    "원문링크": "https://blog.bytebytego.com/p/fanout-and-fanin-two-shapes-of-distribution",
+    "요약정보": "When we look at a distributed system, we usually begin with its components, such as services, databases, caches, and queues. But one more important starting point is based on the movement of work between those components. Does one piece of work branch into several operations? Do several streams of work converge on a shared destination? These work movement patterns have names: Fanout: It means work spreads from one source toward multiple destinations. Fan-in: It means that work from multiple sour...",
+    "수집상태": "성공"
+  },
+  {
+    "source": "The Verge",
+    "title": "The Beats Powerbeats Pro 2 are $80 off, marking a new low price",
+    "link": "https://www.theverge.com/gadgets/1063007/beats-powerbeats-pro-2-google-nest-thermostat-deal-sale",
+    "발행일": "2026-12-29T11:30:00-05:00",
+    "원문링크": "https://www.theverge.com/gadgets/1063007/beats-powerbeats-pro-2-google-nest-thermostat-deal-sale",
+    "요약정보": "We also found deals on Google’s Nest Thermostat and a pocket-friendly portable charger.﻿ If you buy something from a link, The Verge may earn a commission. See our ethics statement. If getting more exercise is on your list of New Year’s resolutions, some of our favorite fitness earbuds, the Beats Powerbeats Pro 2 , have dropped to a new low price. Now through December 31st, you can buy the black-and-gray model for $169.99 ($80 off) at Best Buy . Other colors are also on sale for $10 more at Amaz...",
+    "수집상태": "성공"
+  },
+  {
+    "source": "The Verge",
+    "title": "Wooting’s 100HE is its next full-size keyboard, coming in 2027",
+    "link": "https://www.theverge.com/tech/1063259/wooting-100he-gaming-keyboard",
+    "발행일": "2026-12-29T11:04:50-05:00",
+    "원문링크": "https://www.theverge.com/tech/1063259/wooting-100he-gaming-keyboard",
+    "요약정보": "Wooting says it’s giving its full-size Two HE keyboard ‘the update it deserves.’﻿ Wooting is returning to full-size keyboards with the 100HE , the successor to the Wooting Two HE it launched nearly six years ago. The 100HE is slated to launch in Q3 2027 , but Wooting hasn’t announced how much it will cost yet. Its teaser video includes a glimpse at the design, which looks like a light refresh of the Wooting Two HE, with a new chassis and flat media keys above the numpad. When Wooting launched it...",
+    "수집상태": "성공"
+  },
+  {
+    "source": "The Verge",
+    "title": "The Aeon Pro is an elite controller for the gamer who has everything else",
+    "link": "https://www.theverge.com/tech/1059344/steelseries-aeon-pro-xbox-pc-controller-review",
+    "발행일": "2026-12-29T09:00:00-05:00",
+    "원문링크": "https://www.theverge.com/tech/1059344/steelseries-aeon-pro-xbox-pc-controller-review",
+    "요약정보": "SteelSeries’ ultra-premium gamepad nails the essentials, but its ambitious feature set comes at a cost. If you buy something from a link, The Verge may earn a commission. See our ethics statement. SteelSeries has spent the last few years focused on high-end gaming audio, so the Aeon Pro came as a bit of a surprise when it was announced in September. The controller nails the fundamentals, though, especially for a company that hasn’t released one in some time. The buttons, joysticks, and triggers ...",
+    "수집상태": "성공"
+  },
+  {
+    "source": "The Verge",
+    "title": "A new app tries to redefine your relationship with phone calls",
+    "link": "https://www.theverge.com/tech/1062735/catch-app-phone-calls-clicks",
+    "발행일": "2026-12-29T09:00:00-05:00",
+    "원문링크": "https://www.theverge.com/tech/1062735/catch-app-phone-calls-clicks",
+    "요약정보": "Catch aims to help you find time to chat with the people you care about. Every new app or startup says they’ll improve your life in some way; Catch is the rare service that sounds like it actually might. It’s a phone dialer app from one of the cofounders of Clicks, and it’s designed to help you find more time for calls with the people you care about. Sounds suspiciously wholesome, right? Catch helps you find pockets of time throughout your day when you’d be open to a phone call, like when you’re...",
+    "수집상태": "성공"
+  },
+  {
+    "source": "The Verge",
+    "title": "PlayStation has been training AI on your personal data for months",
+    "link": "https://www.theverge.com/games/1063188/sony-playstation-policy-update-ai-training",
+    "발행일": "2026-12-29T08:57:14-05:00",
+    "원문링크": "https://www.theverge.com/games/1063188/sony-playstation-policy-update-ai-training",
+    "요약정보": "The policy update took effect in September and doesn’t give gamers a clear way to opt out. Sony may have been using personal data it automatically collects from PlayStation accounts to train its AI systems for the last few months despite informing users of the change only last week. According to a notification sent to PlayStation owners (including Verge editor Tom Warren) as of December 26th, Sony’s updated privacy policy allows it to use personal information to develop and train “artificial int...",
+    "수집상태": "성공"
+  }
+]
