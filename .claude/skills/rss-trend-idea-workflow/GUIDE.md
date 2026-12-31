@@ -192,6 +192,7 @@ python .claude/skills/rss-trend-idea-workflow/scripts/total_summary.py --check 9
 | `[ERROR] 필수 패키지 누락: feedparser` | 패키지 미설치 | 따라하기 0-1 실행 |
 | `[ERROR] 대상 폴더가 없습니다` | 폴더명 오타 | 폴더명 확인 (`ls`) |
 | `[WARN] a16z Blog: 항목 0개` | 피드 URL이 바뀌었거나 차단됨 | 브라우저로 URL을 열어 확인하고 `rss-feeds.json` 수정 |
+| `실패 사유: 제목이 다른 기사` | 찾은 페이지가 피드의 기사와 다름 | 정상 동작입니다. 다른 기사로 대신하지 않고 실패로 적습니다 |
 | `요약 성공: 3/15건`처럼 낮음 | 사이트 차단, JS 렌더링 페이지 | 그대로 진행해도 됩니다. 보고서에 "데이터 한계"로 표시됩니다 |
 | `[FAIL] 점수는 1~5 정수여야 함` | 소수점 점수 사용 | Claude가 자동으로 고칩니다. 직접 쓴 경우 정수로 수정 |
 | `[WARN] JSON에 없는 링크` | 근거 외 링크 인용 | 근거 링크라면 JSON 링크로 교체하고, 단순 참고 링크면 무시 |
@@ -231,6 +232,8 @@ python .claude/skills/rss-trend-idea-workflow/scripts/total_summary.py --check 9
 │   ├── step2.py              # ② 원문 요약
 │   ├── check_outputs.py      # ④ 보고서 검증
 │   └── total_summary.py      # ⑤ 종합 자료 뽑기, 종합 파일 검증
+├── tests/
+│   └── test_step2.py         # step2의 같은 기사 판정 시험 (python -m unittest discover -s 이 폴더)
 ├── references/
 │   └── idea-rules.md         # ③ 아이디어 도출, 점수, 파일 규칙
 └── templates/

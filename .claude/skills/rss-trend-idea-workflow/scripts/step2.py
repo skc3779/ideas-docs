@@ -20,8 +20,10 @@ import json
 import os
 import re
 import time
-from datetime import datetime
-from urllib.parse import urlparse
+import unicodedata
+from datetime import datetime, timedelta, timezone
+from email.utils import parsedate_to_datetime
+from urllib.parse import parse_qsl, urlencode, urlparse
 
 try:
     import requests
@@ -96,6 +98,26 @@ MENU_KEYWORDS = [
     '정치', '경제', '사회', '국제', '문화', '스포츠', '연예', '검색', '메뉴',
     'sign up', 'sign in', 'log in', 'subscribe', 'newsletter', 'advertise', 'privacy policy',
 ]
+# 낱말 단위로만 센다. 글자만 보면 '사회복지', '경제적' 같은 본문 낱말까지 메뉴로 세어
+# 멀쩡한 기사를 버리게 된다.
+MENU_RE = re.compile(
+    r'(?<![가-힣a-z])(?:' + '|'.join(re.escape(k) for k in MENU_KEYWORDS) + r')(?![가-힣a-z])',
+    re.IGNORECASE,
+)
+
+FETCH_RETRIES = 3           # 같은 주소에 다시 시도하는 횟수(일시 오류일 때만)
+MAX_SEARCH_CANDIDATES = 3   # 원문 주소를 모를 때 검색 결과에서 열어 볼 최대 개수
+TITLE_MATCH_MIN = 0.6       # 제목이 같은 기사로 볼 최소 유사도(0~1)
+MAX_DATE_GAP = timedelta(days=3)  # 피드 발행일과 페이지 발행일의 허용 차이
+BLOCKED_STATUS = {401, 403, 407, 429, 451}
+BLOCK_PAGE_MARKERS = [
+    'just a moment', 'access denied', 'attention required', 'security check',
+    'are you a robot', '로봇이 아닙니다', 'enable javascript and cookies',
+]
+# 같은 기사의 주소 변형으로 보는 것: 추적 값과 모바일 호스트
+TRACKING_PARAM_RE = re.compile(
+    r'^(utm_\w+|fbclid|gclid|igshid|mc_cid|mc_eid|cmpid|ref|ref_src|from|outputtype)$', re.IGNORECASE)
+MOBILE_HOST_RE = re.compile(r'^(?:www|m|mobile|amp)\.')
 
 # 뉴스레터/블로그에 반복되는 상투 문구 (요약 앞부분 잡음 제거용)
 BOILERPLATE_PATTERNS = [
@@ -124,6 +146,11 @@ def is_google_news_url(url):
     return 'news.google.com' in host_of(url)
 
 
+def is_relay_url(url):
+    """구글 뉴스·구글 트렌드의 중계 주소인지. 이 주소에는 기사 본문이 없어 원문을 따로 찾아야 한다."""
+    return is_google_news_url(url) or host_of(url).startswith('trends.google.')
+
+
 def normalize_domain(value):
     if not value:
         return ''
@@ -143,16 +170,26 @@ def derive_allowed_domain(item):
     if item.get('출처도메인'):
         return normalize_domain(item['출처도메인'])
     link = item.get('link', '')
-    if link and not is_google_news_url(link):
+    if link and not is_relay_url(link):
         return host_of(link)
     return ''
 
 
-def is_feed_own_link(url, item):
-    """피드가 직접 준 원문 링크인지. 이 경우 URL 모양(기사형 경로)과 무관하게 신뢰한다.
-    예: news.hada.io/topic?id=123, stratechery.com/2026/summer-vibes/"""
-    link = item.get('link', '')
-    return bool(link) and not is_google_news_url(link) and url == link
+def canonical_url(url):
+    """주소 비교용 형태. 프로토콜, www/모바일 호스트, 추적 값, 끝 슬래시 차이를 없앤다."""
+    try:
+        u = urlparse(url)
+    except Exception:
+        return ''
+    host = MOBILE_HOST_RE.sub('', u.netloc.lower())
+    path = re.sub(r'/amp$', '', u.path.rstrip('/'))
+    query = sorted((k, v) for k, v in parse_qsl(u.query, keep_blank_values=True)
+                   if not TRACKING_PARAM_RE.match(k))
+    return f'{host}{path}?{urlencode(query)}'
+
+
+def is_same_address(a, b):
+    return bool(a) and bool(b) and canonical_url(a) == canonical_url(b)
 
 
 def domain_matches(url, allowed_domain):
@@ -184,16 +221,17 @@ def looks_like_article_path(url):
     return False
 
 
-def is_valid_candidate_url(url, item):
+def is_valid_candidate_url(url, item, from_search=False):
+    """열어 볼 만한 주소인지. 같은 기사인지는 페이지를 연 뒤 check_same_article() 이 판단한다."""
     if not url:
         return False, 'URL 없음'
-    if is_google_news_url(url):
-        return False, 'Google News 중간 링크'
+    if is_relay_url(url):
+        return False, '중계 링크'
 
     host = host_of(url)
     if not host:
         return False, '도메인 파싱 실패'
-    if host in DISALLOWED_HOSTS:
+    if host in DISALLOWED_HOSTS and not is_same_address(url, item.get('link', '')):
         return False, '금지 도메인'
 
     allowed_domain = derive_allowed_domain(item)
@@ -201,60 +239,217 @@ def is_valid_candidate_url(url, item):
         return False, f'허용 도메인 불일치({allowed_domain})'
     if is_root_or_section_url(url):
         return False, '루트/섹션 메인 URL'
-    if is_feed_own_link(url, item):
-        return True, '피드 원문 링크'
-    if not looks_like_article_path(url):
+    if from_search and not looks_like_article_path(url):
         return False, '기사형 경로 아님'
     return True, '유효'
 
 
 def title_tokens(title):
-    # 언론사 suffix 제거
-    clean = re.sub(r'\s*-\s*[^-]+$', '', title or '').lower()
-    parts = re.findall(r'[가-힣a-z0-9]{2,}', clean)
+    parts = re.findall(r'[^\W_]{2,}', unicodedata.normalize('NFKC', title or '').lower())
     stop = {'속보', '종합', '단독', '뉴스', '기자'}
     return [p for p in parts if p not in stop]
 
 
-def extract_text(url):
+def compact(text):
+    """비교용: 글자와 숫자만 남긴다. 따옴표, 말줄임표, 띄어쓰기 차이를 없앤다."""
+    text = unicodedata.normalize('NFKC', text or '').lower()
+    return ''.join(c for c in text if unicodedata.category(c)[0] in 'LNM')
+
+
+def numbers_in(text):
+    text = re.sub(r'(?<=\d),(?=\d{3})', '', unicodedata.normalize('NFKC', text or ''))
+    return {n.lstrip('0') or '0' for n in re.findall(r'\d+', text)}
+
+
+def item_title_variants(item):
+    """피드 제목과, 피드가 덧붙인 말을 뗀 제목."""
+    title = (item.get('title') or '').strip()
+    out = [title]
+    if is_google_news_url(item.get('link', '')):       # "제목 - 언론사"
+        out.append(re.sub(r'\s+-\s+[^-]+$', '', title))
+    m = re.match(r'^.{1,20}? : (.+)$', title)            # 구글 트렌드 "검색어 : 기사 제목"
+    if m:
+        out.append(m.group(1))
+    return [t for t in dict.fromkeys(out) if t]
+
+
+def page_title_variants(titles):
+    """페이지 제목과, 뒤에 붙은 분류·사이트 이름을 뗀 제목."""
+    out = []
+    for t in titles:
+        out.append(t)
+        for m in re.finditer(r'\s+[<|:·–—-]+\s+|\s*[|｜]\s*', t):
+            out.append(t[:m.start()])
+    return [t for t in dict.fromkeys(x.strip() for x in out) if t]
+
+
+def title_similarity(a, b):
+    """두 제목의 유사도(0~1). 서로 다른 숫자(회차, 날짜, 금액)가 있으면 다른 글로 본다."""
+    ca, cb = compact(a), compact(b)
+    if not ca or not cb:
+        return 0.0
+    if ca == cb:
+        return 1.0
+    na, nb = numbers_in(a), numbers_in(b)
+    if na - nb and nb - na:
+        return 0.0
+    short, long_ = sorted((ca, cb), key=len)
+    if len(short) >= 10 and short in long_ and len(short) * 2 >= len(long_):
+        return 0.95     # 한쪽이 잘렸거나 말머리가 붙은 경우
+    ga = {ca[i:i + 2] for i in range(len(ca) - 1)}
+    gb = {cb[i:i + 2] for i in range(len(cb) - 1)}
+    if not ga or not gb:
+        return 0.0
+    return 2 * len(ga & gb) / (len(ga) + len(gb))
+
+
+def best_title_similarity(item, titles):
+    return max(
+        (title_similarity(a, b)
+         for a in item_title_variants(item) for b in page_title_variants(titles)),
+        default=0.0,
+    )
+
+
+def parse_date(value):
+    value = (value or '').strip()
+    if not value:
+        return None
     try:
-        resp = requests.get(url, headers=UA, timeout=10)
-        resp.encoding = resp.apparent_encoding
-        soup = BeautifulSoup(resp.content, 'html.parser')
-        for tag in soup(['script', 'style', 'nav', 'header', 'footer', 'aside', 'form']):
-            tag.decompose()
-        page_title = soup.title.get_text(strip=True) if soup.title else ''
-        # 기사 본문 후보: 텍스트가 가장 많은 <article> (첫 <article> 이 기자정보/공유 박스인 사이트 대응)
-        articles = soup.find_all('article')
-        container = max(articles, key=lambda a: len(a.get_text(strip=True))) if articles else soup
+        d = datetime.fromisoformat(value.replace('Z', '+00:00'))
+    except ValueError:
+        try:
+            d = parsedate_to_datetime(value)
+        except (TypeError, ValueError):
+            return None
+    return d if d.tzinfo else d.replace(tzinfo=timezone(timedelta(hours=9)))
 
-        def texts_of(root, tags, min_len):
-            out = []
-            for n in root.find_all(tags):
-                t = n.get_text(' ', strip=True)
-                if len(t) > min_len:
-                    out.append(t)
-            return out
 
-        # <p> → <li>(GeekNews 처럼 요약을 목록으로 쓰는 사이트) → 페이지 전체 <div> 순으로
-        # 처음 200자 이상 확보되는 결과를 사용. 모두 부족하면 가장 긴 결과.
-        attempts = [
-            lambda: texts_of(container, ['p'], 20),
-            lambda: texts_of(container, ['p', 'li'], 20),
-            lambda: texts_of(soup, ['div'], 40),
-        ]
-        best = []
-        for get in attempts:
-            parts = get()
-            if sum(len(t) for t in parts) >= 200:
-                best = parts
-                break
-            if sum(len(t) for t in parts) > sum(len(t) for t in best):
-                best = parts
-        # 노드 경계를 줄바꿈으로 보존 → summarize() 에서 문장 경계로 사용
-        return '\n'.join(best), page_title
-    except Exception as e:
-        return '', str(e)
+def check_same_article(item, requested_url, page):
+    """연 페이지가 피드가 가리킨 그 기사인지 판단한다. (같음 여부, 이유)
+
+    - 피드가 준 주소 그대로 열렸으면 주소가 곧 증거다. 제목은 나중에 고쳐질 수 있으므로
+      제목이나 본문에 피드 제목의 낱말이 어느 정도 있는지만 본다(안내문·첫 화면 대비).
+    - 주소를 따로 찾았거나 다른 주소로 넘어갔으면 제목이 같고 발행일이 가까워야 한다.
+    """
+    similarity = best_title_similarity(item, page['titles'])
+    link = item.get('link', '')
+    if (not is_relay_url(link) and is_same_address(requested_url, link)
+            and is_same_address(page['final_url'], link)):
+        tokens = title_tokens(item_title_variants(item)[-1]) if item.get('title') else []
+        blob = unicodedata.normalize('NFKC', ' '.join(page['titles']) + ' ' + page['text']).lower()
+        hits = sum(1 for t in tokens if t in blob)
+        if similarity >= TITLE_MATCH_MIN or hits >= 2 or (tokens and hits * 2 >= len(tokens)):
+            return True, '피드가 준 주소와 같음'
+        return False, '피드 주소의 내용이 제목과 다름'
+
+    if similarity < TITLE_MATCH_MIN:
+        shown = (page['titles'] or ['제목 없음'])[0][:40]
+        return False, f'제목이 다른 기사(유사도 {similarity:.2f}, 페이지 제목: {shown})'
+    feed_date = parse_date(item.get('발행일'))
+    if feed_date and page['dates'] and all(abs(d - feed_date) > MAX_DATE_GAP for d in page['dates']):
+        return False, f"발행일이 다른 기사(페이지 {page['dates'][0]:%Y-%m-%d})"
+    return True, f'제목 일치({similarity:.2f})'
+
+
+def body_mentions_title(item, text):
+    """기사 주소는 맞는데 본문 대신 옆의 추천 목록만 읽힌 경우를 거른다.
+    제목 낱말이 4개 이상인데 본문에 하나도 없을 때만 다른 내용으로 본다."""
+    if not item.get('title'):
+        return True
+    tokens = set(title_tokens(item_title_variants(item)[-1]))
+    body = unicodedata.normalize('NFKC', text).lower()
+    return len(tokens) < 4 or any(t in body for t in tokens)
+
+
+def parse_page(html, final_url=''):
+    soup = BeautifulSoup(html, 'html.parser')
+
+    def metas(*names):
+        out = []
+        for n in soup.find_all('meta'):
+            key = (n.get('property') or n.get('name') or n.get('itemprop') or '').lower()
+            if key in names and (n.get('content') or '').strip():
+                out.append(n['content'].strip())
+        return out
+
+    titles = metas('og:title', 'twitter:title')
+    if soup.title:
+        titles.append(soup.title.get_text(' ', strip=True))
+    h1s = [t for t in (h.get_text(' ', strip=True) for h in soup.find_all('h1')) if t]
+    if len(h1s) == 1:       # 여러 개면 사이트 이름이나 추천 기사일 수 있어 쓰지 않는다
+        titles.append(h1s[0])
+    dates = [d for d in map(parse_date, metas(
+        'article:published_time', 'datepublished', 'article:modified_time', 'datemodified')) if d]
+    return {
+        'text': extract_text(soup),
+        'titles': [t for t in dict.fromkeys(titles) if t],
+        'dates': dates,
+        'final_url': final_url,
+    }
+
+
+def fetch_page(url):
+    """페이지를 연다. 시간 초과나 서버 오류처럼 잠깐 생기는 문제만 같은 주소에 다시 시도한다.
+    사이트가 막은 경우(401/403/429 등)에는 다시 시도하지 않는다. (page 또는 None, 실패 이유)"""
+    reason = ''
+    for n in range(FETCH_RETRIES):
+        if n:
+            time.sleep(2 * n)
+        try:
+            resp = requests.get(url, headers=UA, timeout=10)
+        except (requests.Timeout, requests.ConnectionError) as e:
+            reason = f'접속 실패({type(e).__name__})'
+            continue
+        except requests.RequestException as e:
+            return None, f'접속 실패({type(e).__name__})'
+        if resp.status_code >= 500:
+            reason = f'HTTP {resp.status_code}'
+            continue
+        if resp.status_code in BLOCKED_STATUS:
+            return None, f'HTTP {resp.status_code}(사이트가 접근을 막음)'
+        if resp.status_code != 200:
+            return None, f'HTTP {resp.status_code}'
+        page = parse_page(resp.content, resp.url)
+        head = ' '.join(page['titles'][:1] + [page['text'][:1000]]).lower()
+        if len(page['text']) < 1000 and any(k in head for k in BLOCK_PAGE_MARKERS):
+            return None, '접근 확인 화면(사이트가 접근을 막음)'
+        return page, ''
+    return None, reason
+
+
+def extract_text(soup):
+    for tag in soup(['script', 'style', 'nav', 'header', 'footer', 'aside', 'form']):
+        tag.decompose()
+    # 기사 본문 후보: 텍스트가 가장 많은 <article> (첫 <article> 이 기자정보/공유 박스인 사이트 대응)
+    articles = soup.find_all('article')
+    container = max(articles, key=lambda a: len(a.get_text(strip=True))) if articles else soup
+
+    def texts_of(root, tags, min_len):
+        out = []
+        for n in root.find_all(tags):
+            t = n.get_text(' ', strip=True)
+            if len(t) > min_len:
+                out.append(t)
+        return out
+
+    # <p> → <li>(GeekNews 처럼 요약을 목록으로 쓰는 사이트) → 페이지 전체 <div> 순으로
+    # 처음 200자 이상 확보되는 결과를 사용. 모두 부족하면 가장 긴 결과.
+    attempts = [
+        lambda: texts_of(container, ['p'], 20),
+        lambda: texts_of(container, ['p', 'li'], 20),
+        lambda: texts_of(soup, ['div'], 40),
+    ]
+    best = []
+    for get in attempts:
+        parts = get()
+        if sum(len(t) for t in parts) >= 200:
+            best = parts
+            break
+        if sum(len(t) for t in parts) > sum(len(t) for t in best):
+            best = parts
+    # 노드 경계를 줄바꿈으로 보존 → summarize() 에서 문장 경계로 사용
+    return '\n'.join(best)
 
 
 def strip_boilerplate(text):
@@ -266,9 +461,7 @@ def strip_boilerplate(text):
 def nav_noise_ratio(text):
     if not text:
         return 1.0
-    lowered = text.lower()
-    hits = sum(lowered.count(k.lower()) for k in MENU_KEYWORDS)
-    return hits / max(1, len(text) / 50)
+    return len(MENU_RE.findall(text)) / max(1, len(text) / 50)
 
 
 def summarize(text):
@@ -328,6 +521,70 @@ def run_id_from_path(path):
     return m.group(1) if m else datetime.now().strftime("%Y-%m-%d_%H%M%S")
 
 
+def collect_article(item, ddgs=None):
+    """기사 한 건을 읽어 요약한다. (요약 또는 None, 원문 주소, 실패 이유, 시도한 주소들)
+
+    주소를 알면 그 주소만 읽는다. 읽지 못해도 다른 기사로 대신하지 않는다.
+    검색은 중계 주소(구글 뉴스·트렌드)인데 원문 주소를 모르거나, 1차에서 찾은 주소가
+    다른 기사로 확인됐을 때만 하고, 찾은 페이지도 같은 기사인지 확인한다.
+    """
+    link = item.get('link', '')
+    relay = is_relay_url(link)
+    known = item.get('원문링크') if relay else link
+    tried, fail_reason = [], ''
+
+    def try_url(url):
+        """(요약, 실패 이유, 다른 기사였는지)"""
+        tried.append(url)
+        print(f" -> 시도 {len(tried)}: {url}")
+        page, reason = fetch_page(url)
+        if page is None:
+            return None, reason, False
+        same, reason = check_same_article(item, url, page)
+        if not same:
+            return None, reason, True
+        if page['text'] and not body_mentions_title(item, page['text']):
+            return None, '본문 대신 다른 글 목록이 읽힘', False
+        summary, reason = summarize(page['text'])
+        return summary, reason, False
+
+    ok, reason = is_valid_candidate_url(known, item)
+    if ok:
+        summary, reason, different = try_url(known)
+        if summary:
+            return summary, known, '', tried
+        fail_reason = reason
+        if not relay or not different:
+            return None, '', fail_reason, tried
+    elif not relay:
+        return None, '', reason, tried
+    else:
+        print(f" -> 1차 원문링크 없음 또는 무효: {reason}")
+
+    # 중계 주소의 원문 찾기: site: 제한 검색 → 일반 검색 순
+    query = item_title_variants(item)[-1] if item.get('title') else ''
+    if len(compact(query)) < 10:    # 검색어 한 낱말로는 같은 기사인지 확인할 수 없다
+        return None, '', fail_reason or '기사 제목이 없어 원문을 확인할 수 없음', tried
+    allowed_domain = derive_allowed_domain(item)
+    opened = 0
+    for q in ([f"site:{allowed_domain} {query}"] if allowed_domain else []) + [query]:
+        for candidate in search_candidates(ddgs, q):
+            if any(is_same_address(candidate, t) for t in tried):
+                continue
+            if not is_valid_candidate_url(candidate, item, from_search=True)[0]:
+                continue
+            if opened >= MAX_SEARCH_CANDIDATES:
+                break
+            opened += 1
+            summary, reason, different = try_url(candidate)
+            if summary:
+                return summary, candidate, '', tried
+            fail_reason = reason
+            if not different:       # 같은 기사이거나 읽지 못한 주소: 다른 글로 넘어가지 않는다
+                return None, '', fail_reason, tried
+    return None, '', fail_reason or '원문 주소를 찾지 못함', tried
+
+
 def main():
     args = parse_args()
     with open(args.input_json, 'r', encoding='utf-8') as f:
@@ -337,71 +594,15 @@ def main():
 
     ddgs = DDGS() if DDGS is not None else None
     if ddgs is None:
-        print("[WARN] ddgs/duckduckgo_search 미설치 → 대체 URL 검색을 건너뜁니다.")
+        print("[WARN] ddgs/duckduckgo_search 미설치 → 구글 뉴스 원문 검색을 건너뜁니다.")
 
     results = []
     for i, item in enumerate(items):
         print(f"[{i+1}/{len(items)}] 처리 중: {item['title']}")
-
-        target_url = item.get('원문링크') or item.get('link')
-        valid, reason = is_valid_candidate_url(target_url, item)
-        if not valid:
-            print(f" -> 초기 원문링크 무효: {reason}")
-            target_url = None
-
-        attempts, max_attempts = 0, 3
-        success, tried_urls = False, []
-        fail_reason, summary_text = "", ""
-        current_url = target_url
-
-        while attempts < max_attempts and not success:
-            attempts += 1
-
-            if not current_url:
-                # 검색으로 URL 찾기: site: 제한 검색 → 일반 검색 순
-                allowed_domain = derive_allowed_domain(item)
-                raw_query = re.sub(r'\s*-\s*[^-]+$', '', item['title'])
-                queries = [f"site:{allowed_domain} {raw_query}", raw_query] if allowed_domain else [raw_query]
-                for q in queries:
-                    for candidate in search_candidates(ddgs, q):
-                        if candidate in tried_urls:
-                            continue
-                        if is_valid_candidate_url(candidate, item)[0]:
-                            current_url = candidate
-                            break
-                    if current_url:
-                        break
-                if not current_url:
-                    fail_reason = fail_reason or "대체 URL 검색 실패"
-                    break
-
-            tried_urls.append(current_url)
-            print(f" -> 시도 {attempts}: {current_url}")
-
-            ok, invalid_reason = is_valid_candidate_url(current_url, item)
-            if not ok:
-                fail_reason, current_url = invalid_reason, None
-                continue
-
-            raw_text, page_title = extract_text(current_url)
-
-            # 제목 키워드 최소 2개 교집합 체크
-            tokens = title_tokens(item.get('title', ''))
-            text_blob = f"{page_title} {raw_text}".lower()
-            overlap = sum(1 for t in tokens if t in text_blob)
-            if overlap < 2:
-                fail_reason, current_url = f"제목 키워드 일치 부족({overlap})", None
-                continue
-
-            summary, reason = summarize(raw_text)
-            if summary:
-                success, summary_text = True, summary
-                item['원문링크'] = current_url
-            else:
-                fail_reason, current_url = reason, None  # 다음 시도에서 검색하도록
-
-        if success:
-            item['요약정보'] = summary_text
+        summary, url, fail_reason, tried_urls = collect_article(item, ddgs)
+        if summary:
+            item['원문링크'] = url
+            item['요약정보'] = summary
             item['수집상태'] = '성공'
             print(" -> 요약 성공")
         else:
