@@ -10,12 +10,18 @@
 ```
 /rss-trend-idea-workflow 10_idea-google-search
         │
-        ├─ ① step1.py   RSS 피드 수집        → trends_data_1차_{시간}.json
-        ├─ ② step2.py   원문 방문·요약       → trends_data_2차_{시간}.json
-        ├─ ③ Claude     아이디어 분석·작성   → {시간}_idea_*.md × 5
-        ├─ ④ 검증       check_outputs.py     → PASS / FAIL
-        └─ ⑤ 종합       all로 실행할 때만    → 99_idea-total-summary/{시각}_idea_Total_Summary.md
+        ├─ ① 수집        Sonnet 5.6 · low     제목과 RSS 요약만 모음      → trends_data_1차_{시간}.json
+        ├─ ② 판단        Opus 5.6 · medium    읽을 글을 선택/보류/제외    → 1차 JSON에 판단과 이유
+        ├─ ③ 상세 수집   Sonnet 5.6 · low     선택된 글만 본문을 읽음     → trends_data_2차_{시간}.json
+        ├─ ④ 분석·정리   Sonnet 5.6 · medium  글마다 불편, 크기, 지출     → 근거표 (중간 파일)
+        ├─ ⑤ 아이디어    Opus 5.6 · high      아이디어 4개, 판정, 점수    → 결정표 (중간 파일)
+        ├─ ⑥ 보고서      Sonnet 5.6 · medium  결정표대로 작성             → {시간}_idea_*.md × 5
+        └─ ⑦ 종합        Opus 5.6 · medium    all로 실행할 때만           → 99_idea-total-summary/{시각}_idea_Total_Summary.md
 ```
+
+- 단계마다 스크립트가 결과를 검사합니다. 걸리면 그 역할이 한 번 고치고, 또 걸리면 그 폴더만 멈추고 나머지는 계속합니다.
+- 모델과 effort는 `.claude/agents/rss-*.md`에 전체 이름으로 고정되어 있습니다. 바꾸려면 그 파일의 `model`, `effort`를 고치세요.
+- 중간 파일은 `.rss-work/{시각}/`에 있고 커밋되지 않습니다. 다 본 뒤에는 지워도 됩니다.
 
 ---
 
@@ -37,7 +43,7 @@ Claude Code 채팅창에 `/`를 입력합니다. 목록에 **`rss-trend-idea-wor
 
 ---
 
-## 따라하기 1. 첫 실행 (약 5~8분)
+## 따라하기 1. 첫 실행 (약 10분)
 
 ### 1-1. 명령 입력
 
@@ -54,13 +60,14 @@ Claude Code 채팅창에 아래를 입력합니다.
 
 | 화면에 보이는 것 | 의미 | 걸리는 시간 |
 |---|---|---|
-| `Fetching Google 트렌드...` | ① 피드별 최신 기사 수집 | 1~3분 |
-| `1차 수집 완료. 총 항목 수: 15` | ① 완료 | |
-| `[3/15] 처리 중: ...` → `요약 성공` | ② 기사 원문을 열어 요약 | 1~3분 |
-| `요약 성공: 14/15건` | ② 성공률 | |
-| `실행시간: 2026-11-21_103226` | **이번 실행의 ID**. 파일 이름에 그대로 쓰입니다 | |
-| 마크다운 파일 5개 작성 | ③ Claude가 분석하고 작성 | 2~3분 |
-| `결과: PASS` | ④ 규칙 검증 통과 | 수 초 |
+| `작업 폴더: .rss-work/...` | 이번 실행의 중간 파일을 두는 곳 | |
+| `부를 에이전트: rss-collect (수집, ...)` | ① 피드별 글 목록 수집 | 1분 안쪽 |
+| `부를 에이전트: rss-judge` | ② 제목과 요약만 보고 읽을 글 고르기 | 1~2분 |
+| `선택 12건, 보류 20건, 제외 38건` | ② 완료 | |
+| `부를 에이전트: rss-collect (상세, ...)` | ③ 선택된 글의 본문 읽기 | 1~2분 |
+| `목록 70건 / 선택 12건 / ... , RUN_ID 2027-01-02_103226` | ③ 완료. **RUN_ID**는 파일 이름에 그대로 쓰입니다 | |
+| `부를 에이전트: rss-analyze`, `rss-idea`, `rss-write` | ④ 근거표 → ⑤ 결정표 → ⑥ 보고서 | 5~8분 |
+| `보고서 PASS`, `=== 끝` | 규칙 검증 통과 | |
 
 > 권한 확인 창이 뜨면 **허용**을 누르세요. 스킬이 자체 스크립트 실행은 미리 허용해 두지만, 환경에 따라 한 번 물어볼 수 있습니다.
 
@@ -69,8 +76,8 @@ Claude Code 채팅창에 아래를 입력합니다.
 `10_idea-google-search/` 폴더에 다음 파일이 새로 생깁니다.
 
 ```
-trends_data_1차_2026-11-21_103001.json      ← ① 수집 원본
-trends_data_2차_2026-11-21_103226.json      ← ② 요약 포함 (근거 데이터)
+trends_data_1차_2026-11-21_103001.json      ← 글 목록과 선택/보류/제외 판단
+trends_data_2차_2026-11-21_103226.json      ← 선택된 글의 본문 요약 포함 (근거 데이터)
 2026-11-21_103226_idea_Main_Summary.md      ← ★ 먼저 열어볼 파일
 2026-11-21_103226_idea_Software_XXX.md
 2026-11-21_103226_idea_DataAI_XXX.md
@@ -80,7 +87,7 @@ trends_data_2차_2026-11-21_103226.json      ← ② 요약 포함 (근거 데�
 
 **`Main_Summary.md` 를 먼저 열어** 다음을 확인하세요.
 
-1. **수집 개요**: 몇 건 중 몇 건이 성공했는지, "데이터 한계"가 있는지
+1. **수집 개요**: 목록 / 선택 / 본문 성공 / 제외 건수와 "데이터 한계"
 2. **평가표**: 아이디어 4개의 점수(1~5 정수)와 근거 기사 링크
 3. 관심 있는 아이디어는 **상세 파일**에서 MVP, 수익 모델, 리스크를 확인
 
@@ -98,7 +105,7 @@ trends_data_2차_2026-11-21_103226.json      ← ② 요약 포함 (근거 데�
 /rss-trend-idea-workflow all
 ```
 
-> 수집은 폴더별로 **동시에** 진행되므로 폴더 6개도 순서대로 돌리는 것보다 빠릅니다.
+> 수집, 분석, 작성은 폴더 **3개씩 동시에** 진행합니다. 판단과 아이디어는 폴더끼리 겹치지 않도록 한곳에서 정합니다.
 > 폴더마다 **각자의 실행시간**이 붙습니다. v1에서는 5개 폴더가 같은 시간값을 쓰는 문제가 있었습니다.
 
 ### `all`이 끝나면 종합 파일부터 보기
@@ -114,15 +121,25 @@ trends_data_2차_2026-11-21_103226.json      ← ② 요약 포함 (근거 데�
 - 실패하거나 건너뛴 폴더는 빠지고 이유가 적힙니다. 폴더 이름을 직접 적어 실행하면 종합 파일은 만들지 않습니다.
 - `99_idea-total-summary` 폴더에는 `rss-feeds.json`을 넣지 마세요. 넣으면 수집 대상으로 잡힙니다.
 
-### 피드가 적은 폴더는 수집 개수 늘리기
+### `-n`으로 목록 넓히기
 
-`13_idea-ai-models`처럼 피드가 1개뿐이면 기사가 3건밖에 모이지 않습니다. `-n`으로 피드별 개수를 늘리세요.
+`-n`은 **피드마다 목록에 올릴 글 수**입니다(생략하면 15). 예전처럼 본문을 여는 글 수가 아닙니다.
 
 ```
-/rss-trend-idea-workflow 13_idea-ai-models -n 6
+/rss-trend-idea-workflow 13_idea-ai-models -n 30
 ```
 
-> `15_idea-daily-life`(생활 정보)는 `-n`을 주지 않아도 피드별 5건씩 수집합니다. `all`로 실행할 때도 같습니다.
+매일 실행하면 직전 실행과 같은 글은 스크립트가 먼저 빼므로 15로 충분합니다. 새 폴더를 처음 돌리거나 오래 쉬었다가 돌릴 때는 `-n 30`이 좋습니다. 판단 시간과 비용은 그만큼 늘어납니다.
+
+본문은 목록이 아무리 길어도 폴더마다 `선택`된 글(최대 12건)만 엽니다. 본문을 읽은 글이 8건보다 적을 때만 `보류`를 중요한 것부터 더 엽니다.
+
+### 판단이 맞았는지 보기
+
+`trends_data_2차_*.json`에는 열지 않은 글도 남습니다. `판단`(선택/보류/제외)과 `판단이유`를 보면 왜 뺐는지 알 수 있습니다. `수집상태`가 `제외`나 `보류`인 글은 실패가 아니라 열지 않은 글이고, 근거로 쓸 수 없습니다.
+
+### 중간에 끊겼을 때
+
+채팅창에 "끊긴 RSS 실행 이어서 해줘"라고 쓰면 `.rss-work/`의 가장 새 실행을 끝난 단계 다음부터 계속합니다.
 
 ---
 
@@ -161,22 +178,23 @@ mkdir 16_idea-hackernews
 Claude 없이 수집만 하거나 디버깅할 때 사용합니다. 워크스페이스 루트에서 실행하며, PowerShell과 Bash 모두 같은 명령입니다.
 
 ```powershell
-# ① 1차 수집 (피드별 3건, -n 으로 변경 가능)
+# ① 목록 수집 (피드별 15건, -n 으로 변경 가능)
 python .claude/skills/rss-trend-idea-workflow/scripts/step1.py -f 10_idea-google-search
 
-# ② 2차 요약 (폴더의 최신 1차 파일을 자동 선택)
+# ③ 본문 요약 (폴더의 최신 1차 파일을 자동 선택. 판단이 없는 파일이면 목록 전체를 엽니다)
 python .claude/skills/rss-trend-idea-workflow/scripts/step2.py -f 10_idea-google-search
 
-# ④ 보고서 검증 (-r 생략 시 최신 실행시간)
+# 보고서 검증 (-r 생략 시 최신 실행시간)
 python .claude/skills/rss-trend-idea-workflow/scripts/check_outputs.py -f 10_idea-google-search
 
-# ⑤ 종합 파일 검증 (-r 에 묶은 폴더와 실행시간을 모두 적음)
+# 종합 파일 검증 (-r 에 묶은 폴더와 실행시간을 모두 적음)
 python .claude/skills/rss-trend-idea-workflow/scripts/total_summary.py --check 99_idea-total-summary/{시각}_idea_Total_Summary.md -r 10_idea-google-search={실행시간} 11_idea-geeknews={실행시간}
 ```
 
 | 스크립트 | 주요 옵션 |
 |---|---|
-| `step1.py` | `-f` 폴더, `-n` 피드별 개수(기본 3), `-i` 피드 JSON, `-o` 출력 경로 |
+| `pipeline.py` | `start` 새 실행, `next` 결과 검사와 다음 할 일, `models` 역할별로 실제 쓴 모델 |
+| `step1.py` | `-f` 폴더, `-n` 피드별 목록 개수(기본 15), `-i` 피드 JSON, `-o` 출력 경로 |
 | `step2.py` | `-f` 폴더, `-i` 1차 JSON(생략 시 최신), `-o` 출력 경로 |
 | `check_outputs.py` | `-f` 폴더, `-r` 실행시간(생략 시 최신) |
 | `total_summary.py` | `--prep` 종합에 넣을 값 출력, `--check` 종합 파일 검증, `-r` 폴더=실행시간(여러 개, 필수) |
@@ -196,6 +214,8 @@ python .claude/skills/rss-trend-idea-workflow/scripts/total_summary.py --check 9
 | `요약 성공: 3/15건`처럼 낮음 | 사이트 차단, JS 렌더링 페이지 | 그대로 진행해도 됩니다. 보고서에 "데이터 한계"로 표시됩니다 |
 | `[FAIL] 점수는 1~5 정수여야 함` | 소수점 점수 사용 | Claude가 자동으로 고칩니다. 직접 쓴 경우 정수로 수정 |
 | `[WARN] JSON에 없는 링크` | 근거 외 링크 인용 | 근거 링크라면 JSON 링크로 교체하고, 단순 참고 링크면 무시 |
+| `[FAIL] 본문을 열지 않은 글(제외·보류)을 인용` | 판단 단계에서 뺀 글을 근거로 씀 | 보고서 담당이 한 번 고칩니다. 그래도 남으면 최종 보고에 나옵니다 |
+| 최종 보고의 모델이 표와 다름 | 그 모델을 쓸 수 없는 계정이거나 환경 변수로 바뀜 | `CLAUDE_CODE_SUBAGENT_MODEL_FORCE`, `CLAUDE_CODE_EFFORT_LEVEL`이 설정되어 있는지 확인 |
 | 기존 파일과 이름 충돌 | 같은 실행시간 재사용 | 스킬이 멈추고 알려줍니다. 수집부터 다시 실행 |
 
 ---
@@ -214,7 +234,7 @@ python .claude/skills/rss-trend-idea-workflow/scripts/total_summary.py --check 9
 | 인코딩 | `$env:PYTHONIOENCODING` 접두어 필수 (PowerShell 전용) | 스크립트가 직접 처리해 PowerShell·Bash 공통 |
 | 피드 판별 | 피드 **이름**에 하드코딩 (`"Google 트렌드"`) | 피드 **URL**로 판별 |
 | 스크립트 위치 | 폴더마다 사본 6벌 | 스킬 폴더 1벌 공유 |
-| 수집 개수 | 3건 고정 | `-n` 옵션 |
+| 수집 개수 | 3건 고정 | 피드별 목록 15건(`-n`), 본문은 선택된 글만 |
 | 실행 단위 | 폴더 1개 | 여러 폴더 또는 `all`, 병렬 수집 |
 | 규칙 문서 | 외부 `02_skills/…v2.md` 참조 (CLI 예시가 옛 버전) | 스킬 안 `references/idea-rules.md`에 포함 |
 
@@ -228,16 +248,30 @@ python .claude/skills/rss-trend-idea-workflow/scripts/total_summary.py --check 9
 ├── GUIDE.md                  # 이 문서 (사람용 따라하기)
 ├── requirements.txt          # Python 패키지 목록
 ├── scripts/
-│   ├── step1.py              # ① RSS 수집
-│   ├── step2.py              # ② 원문 요약
-│   ├── check_outputs.py      # ④ 보고서 검증
-│   └── total_summary.py      # ⑤ 종합 자료 뽑기, 종합 파일 검증
-├── tests/
-│   └── test_step2.py         # step2의 같은 기사 판정 시험 (python -m unittest discover -s 이 폴더)
+│   ├── pipeline.py           # 단계 순서, 중간 결과 검사, 실제 쓴 모델 확인
+│   ├── step1.py              # ① 글 목록 수집
+│   ├── step2.py              # ③ 선택된 글의 본문 요약
+│   ├── check_outputs.py      # 보고서 검증
+│   └── total_summary.py      # 종합 자료 뽑기, 종합 파일 검증
+├── tests/                    # 네트워크 없이 도는 시험 (python -m unittest discover -s 이 폴더)
+│   ├── test_step2.py         # 같은 기사 판정
+│   └── test_pipeline.py      # 판단, 중간 결과 검사, 진행 순서
 ├── references/
-│   └── idea-rules.md         # ③ 아이디어 도출, 점수, 파일 규칙
+│   └── idea-rules.md         # 글 선택, 아이디어 도출, 점수, 파일 규칙
 └── templates/
     ├── main-summary.md       # 메인 보고서 틀
     ├── idea-detail.md        # 상세 보고서 틀
     └── total-summary.md      # 종합 파일 틀 (all 전용)
+```
+
+역할 정의는 스킬 폴더 밖에 있습니다.
+
+```
+.claude/agents/
+├── rss-collect.md   # ① 수집, ③ 상세 수집
+├── rss-judge.md     # ② 판단
+├── rss-analyze.md   # ④ 분석·정리
+├── rss-idea.md      # ⑤ 종합 분석·아이디어
+├── rss-write.md     # ⑥ 보고서 작성
+└── rss-total.md     # ⑦ 종합 보고서 (all 전용)
 ```

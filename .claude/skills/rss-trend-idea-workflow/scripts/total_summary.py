@@ -10,7 +10,7 @@
 
 검사 항목
   [FAIL] 위치와 파일명, 첫 줄 `실행시간 : {시각}`, 시각이 폴더별 RUN_ID보다 늦음, 99 폴더에 rss-feeds.json 없음
-  [FAIL] 실행 개요 표의 폴더·RUN_ID·수집 수·성공 수·검증 결과·Main Summary 링크가 실제와 같음
+  [FAIL] 실행 개요 표의 폴더·RUN_ID·수집(목록)·선택·성공·제외 수·검증 결과·Main Summary 링크가 실제와 같음
   [FAIL] 대상 폴더의 아이디어가 추천과 나머지 표를 합쳐 정확히 한 번씩 있음
   [FAIL] 점수·한 줄 설명·폴더·카테고리가 상세 보고서와 같음
   [FAIL] 추천이 점수가 높은 것부터이고, check_outputs.py가 FAIL인 폴더의 아이디어가 추천에 없음
@@ -123,6 +123,13 @@ def cell(s):
     return str(s).replace("|", "\\|")
 
 
+def picked(items):
+    """판단 단계를 거친 데이터의 (선택 수, 제외 수). 예전 데이터는 None."""
+    if not any("판단" in it for it in items):
+        return None
+    return (sum(it.get("판단") == "선택" for it in items), sum(it.get("수집상태") == "제외" for it in items))
+
+
 def score_text(s):
     return s if s == NO_SCORE else f"**{s} / 5**"
 
@@ -137,7 +144,8 @@ def prep(root, runs):
     print(f"첫 줄: 실행시간 : {now}\n")
     print("## 실행 개요 표")
     for r in runs:
-        print(f"| `{r['folder']}` | `{r['run_id']}` | {len(r['items'])} | {r['ok']} | "
+        chosen, dropped = picked(r["items"]) or ("-", "-")
+        print(f"| `{r['folder']}` | `{r['run_id']}` | {len(r['items'])} | {chosen} | {r['ok']} | {dropped} | "
               f"{r['status']} (WARN {r['warn']}) | [Main Summary]({r['main']}) |")
     print("\n## 참고할 점에 쓸 값")
     for r in runs:
@@ -146,7 +154,8 @@ def prep(root, runs):
         prev = [p for p in with_run if os.path.basename(p) < f"trends_data_2차_{r['run_id']}.json"]
         if prev:
             old = {item_url(it) for it in load_items(prev[-1])}
-            same = sum(item_url(it) in old for it in r["items"])
+            same = sum(it["판단이유"] == "직전 실행과 같은 글" for it in r["items"]) if picked(r["items"]) else \
+                sum(item_url(it) in old for it in r["items"])
             prev_text = f"직전 실행({os.path.basename(prev[-1])[len('trends_data_2차_'):-5]})과 같은 기사 {same}건"
         else:
             prev_text = "직전 실행 없음"
@@ -243,6 +252,8 @@ def check(path, root, runs):
             continue
         want = {"RUN_ID": r["run_id"], "수집": str(len(r["items"])), "요약 성공": str(r["ok"]),
                 "검증 결과": f"{r['status']} (WARN {r['warn']})"}
+        if picked(r["items"]):
+            want["선택"], want["제외"] = map(str, picked(r["items"]))
         for col, val in want.items():
             got = row.get(col, "").strip("`")
             if got != val:

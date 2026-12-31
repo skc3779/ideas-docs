@@ -1,5 +1,9 @@
 """RSS 2차 수집: 1차 JSON의 원문 페이지를 방문해 본문 요약을 추가한 JSON을 저장한다.
 
+1차 JSON에 `판단`(선택/보류/제외)이 있으면 `선택`만 연다. 본문을 읽은 글이 MIN_OK 건보다
+적을 때만 `보류`를 중요한 순서대로 더 연다. 열지 않은 글은 `수집상태`를 `보류`나 `제외`로 남긴다.
+`판단`이 없는 파일은 전처럼 모두 연다.
+
 사용 예 (워크스페이스 루트에서, PowerShell/Bash 공통):
     python .claude/skills/rss-trend-idea-workflow/scripts/step2.py -f 10_idea-google-search
 
@@ -21,6 +25,7 @@ import os
 import re
 import time
 import unicodedata
+from collections import Counter
 from datetime import datetime, timedelta, timezone
 from email.utils import parsedate_to_datetime
 from urllib.parse import parse_qsl, urlencode, urlparse
@@ -41,6 +46,10 @@ except Exception:
         from duckduckgo_search import DDGS
     except Exception:
         DDGS = None
+try:
+    from googlenewsdecoder import gnewsdecoder
+except Exception:
+    gnewsdecoder = None
 
 
 def parse_args():
@@ -56,6 +65,7 @@ def parse_args():
         help="1차 수집 결과 JSON 경로 (미지정 시 대상 폴더의 최신 파일 자동 선택)",
     )
     parser.add_argument("-o", "--output-json", default="", help="2차 수집 결과 JSON 경로")
+    parser.add_argument("-w", "--work", default="", help="저장한 파일 경로를 적어 둘 작업 폴더 (pipeline.py 용)")
     args = parser.parse_args()
 
     if not os.path.isdir(args.folder):
@@ -106,6 +116,8 @@ MENU_RE = re.compile(
 )
 
 FETCH_RETRIES = 3           # 같은 주소에 다시 시도하는 횟수(일시 오류일 때만)
+MIN_OK = 8                  # 본문을 읽은 글이 이보다 적으면 `보류`를 더 연다(데이터 한계 기준과 같음)
+MAX_HOLD = 8                # 그때 더 여는 `보류`의 최대 개수
 MAX_SEARCH_CANDIDATES = 3   # 원문 주소를 모를 때 검색 결과에서 열어 볼 최대 개수
 TITLE_MATCH_MIN = 0.6       # 제목이 같은 기사로 볼 최소 유사도(0~1)
 MAX_DATE_GAP = timedelta(days=3)  # 피드 발행일과 페이지 발행일의 허용 차이
@@ -590,6 +602,64 @@ def collect_article(item, ddgs=None):
     return None, '', fail_reason or '원문 주소를 찾지 못함', tried
 
 
+def resolve_google_news(item):
+    """구글 뉴스 글의 원문 주소를 찾아 둔다. 못 찾으면 collect_article() 이 검색으로 찾는다."""
+    link = item.get('link', '')
+    if item.get('원문링크') or not is_google_news_url(link):
+        return
+    candidates = []
+    if gnewsdecoder is not None:
+        try:
+            decoded = gnewsdecoder(link)
+            candidates.append((decoded or {}).get('decoded_url', ''))
+        except Exception:
+            pass
+    if not any(candidates):
+        try:
+            candidates.append(requests.get(link, headers=UA, timeout=8).url)
+        except requests.RequestException:
+            pass
+    item['원문링크'] = next((u for u in candidates if is_valid_candidate_url(u, item)[0]), '')
+
+
+def open_item(item, ddgs):
+    """글 한 건을 열어 결과를 적는다. 본문을 읽었으면 True."""
+    resolve_google_news(item)
+    summary, url, fail_reason, tried_urls = collect_article(item, ddgs)
+    if summary:
+        item['원문링크'] = url
+        item['요약정보'] = summary
+        item['수집상태'] = '성공'
+        print(" -> 요약 성공")
+        return True
+    item['요약정보'] = f"실패 사유: {fail_reason}, 시도 URL: {', '.join(tried_urls)}"
+    item['수집상태'] = '실패'
+    print(f" -> 요약 실패: {fail_reason}")
+    return False
+
+
+def collect_all(items, ddgs):
+    """선택된 글을 모두 열고, 모자라면 보류를 순서대로 연다. 나머지에는 이유만 적는다."""
+    def order(item):
+        return item.get('판단순서', 0)
+
+    chosen = sorted((it for it in items if it.get('판단', '선택') == '선택'), key=order)
+    holds = sorted((it for it in items if it.get('판단') == '보류'), key=order)
+    ok = 0
+    for i, item in enumerate(chosen, 1):
+        print(f"[{i}/{len(chosen)}] 처리 중: {item['title']}")
+        ok += open_item(item, ddgs)
+    for i, item in enumerate(holds[:MAX_HOLD], 1):
+        if ok >= MIN_OK:
+            break
+        print(f"[보류 {i}] 본문을 읽은 글이 {ok}건이라 더 엽니다: {item['title']}")
+        ok += open_item(item, ddgs)
+    for item in items:
+        if '수집상태' not in item:
+            item['수집상태'] = item['판단']
+            item['요약정보'] = f"{item['판단']} 사유: {item.get('판단이유', '')}"
+
+
 def main():
     args = parse_args()
     with open(args.input_json, 'r', encoding='utf-8') as f:
@@ -601,29 +671,21 @@ def main():
     if ddgs is None:
         print("[WARN] ddgs/duckduckgo_search 미설치 → 구글 뉴스 원문 검색을 건너뜁니다.")
 
-    results = []
-    for i, item in enumerate(items):
-        print(f"[{i+1}/{len(items)}] 처리 중: {item['title']}")
-        summary, url, fail_reason, tried_urls = collect_article(item, ddgs)
-        if summary:
-            item['원문링크'] = url
-            item['요약정보'] = summary
-            item['수집상태'] = '성공'
-            print(" -> 요약 성공")
-        else:
-            item['요약정보'] = f"실패 사유: {fail_reason}, 시도 URL: {', '.join(tried_urls)}"
-            item['수집상태'] = '실패'
-            print(f" -> 요약 실패: {fail_reason}")
-        results.append(item)
+    collect_all(items, ddgs)
 
     with open(args.output_json, 'w', encoding='utf-8') as f:
-        json.dump(results, f, ensure_ascii=False, indent=2)
+        json.dump(items, f, ensure_ascii=False, indent=2)
 
-    ok_cnt = sum(1 for r in results if r['수집상태'] == '성공')
+    n = Counter(it['수집상태'] for it in items)
     print("2차 수집 완료.")
-    print(f"요약 성공: {ok_cnt}/{len(results)}건")
+    print(f"요약 성공: {n['성공']}/{n['성공'] + n['실패']}건")
+    if n['제외'] or n['보류']:
+        print(f"목록 {len(items)}건 중 열지 않음: 제외 {n['제외']}건, 보류 {n['보류']}건")
     print(f"입력 파일: {args.input_json}")
     print(f"저장 파일: {args.output_json}")
+    if args.work:
+        with open(os.path.join(args.work, '2차.txt'), 'w', encoding='utf-8') as f:
+            f.write(args.output_json)
     print(f"실행시간: {run_id_from_path(args.output_json)}")
 
 
