@@ -1,0 +1,92 @@
+[
+  {
+    "source": "geeknews",
+    "title": "Comfy Tatami - 표면 사진 한 장을 조명에 따라 달라지는 3D 재질로 바꾸는 ComfyUI 모델",
+    "link": "https://news.hada.io/topic?id=40043&utm_source=geeknews&utm_medium=rss&utm_campaign=news",
+    "발행일": "2026-12-31T09:10:02+09:00",
+    "원문링크": "https://news.hada.io/topic?id=40043&utm_source=geeknews&utm_medium=rss&utm_campaign=news",
+    "요약정보": "발행 2026-12-31 · 작성 xguru 출처 https://news.hada.io/topic?id=40043 벽돌이나 나무 바닥을 찍은 사진에서 표면의 색, 요철, 빛을 반사하는 정도 를 추정해 게임이나 3D 장면에 입힐 재질을 만들 수 있음 원본에 찍힌 조명과 그림자를 덜어낸 기본색, 표면 방향, 높이, 거칠기, 틈새에 빛이 덜 닿는 정도를 각각 이미지로 생성 이 다섯 장을 3D 렌더러에 연결하면 조명이 움직일 때마다 돌출된 부분의 음영이나 표면의 반사광이 달라짐 ComfyUI의 타일링 기능을 함께 쓰면 벽이나 바닥에 같은 무늬를 반복해서 붙여도 경계가 자연스럽게 이어지는 재질을 만들 수 있음 Qwen-Image-Edit-2509 기반의 Marigold v2를 추가 학습한 LoRA 5종으로, 실행하려면 기반 모델과 각 용도에 맞는 VAE 및 임베딩 필요 FLiTo - 사진 한 장에서 한 번의 생성 단계로 3D 물체를 만드는 Apple의 모델 Ming-Image Design L...",
+    "수집상태": "성공"
+  },
+  {
+    "source": "geeknews",
+    "title": "GitHub을 떠납니다, 회사 일은 빼고요",
+    "link": "https://news.hada.io/topic?id=40042&utm_source=geeknews&utm_medium=rss&utm_campaign=news",
+    "발행일": "2026-12-31T09:07:05+09:00",
+    "원문링크": "https://news.hada.io/topic?id=40042&utm_source=geeknews&utm_medium=rss&utm_campaign=news",
+    "요약정보": "발행 2026-12-31 · 작성 neo 출처 https://news.hada.io/topic?id=40042 2027년 1월 1일부터 GitHub은 업무에만 쓰고 개인 작업은 Tangled 로 옮길 예정 수년간 업무에 GitHub을 써 본 경험에 비춰 보면 코드 리뷰와 이슈 관리 등 핵심 기능 은 잘해야 제자리걸음이라는 판단 저장소부터 CI/CD와 릴리스까지 한곳에 모여 있어 장애 한 번에 개발 전반이 멈출 수 있음 대규모 코드 변경 내역을 보는 데 지나치게 오래 걸리고, 강제 푸시를 하면 기존 리뷰 댓글과 코드의 연결이 끊겨 리베이스 대신 병합 커밋을 쓰게 됨 개인 개발자와 오픈소스 재단, 기업의 요구가 서로 달라 GitHub Projects처럼 개인에게는 불필요한 기능이 기업에는 오히려 부족할 수 있음 2027년 1월 1일부터 개인 용도로는 GitHub을 전혀 쓰지 않고 Tangled 로 옮길 계획임 다만 회사에서 GitHub을 쓰기 때문에 업무에서는 계속 사용할 예정 다만 회...",
+    "수집상태": "성공"
+  },
+  {
+    "source": "geeknews",
+    "title": "Gleam v1.20.0 - v0 패키지 배포는 차단하고 SemVer 위반은 경고",
+    "link": "https://news.hada.io/topic?id=40041&utm_source=geeknews&utm_medium=rss&utm_campaign=news",
+    "발행일": "2026-12-31T09:04:05+09:00",
+    "원문링크": "https://news.hada.io/topic?id=40041&utm_source=geeknews&utm_medium=rss&utm_campaign=news",
+    "요약정보": "발행 2026-12-31 · 작성 neo 출처 https://news.hada.io/topic?id=40041 Gleam v1.20.0 부터 gleam publish 로 Hex 패키지 저장소에 v1 이상인 패키지만 배포 할 수 있음 gleam publish 가 공개 API를 이전 버전과 비교해 변경 내용과 버전 번호가 맞지 않으면 경고 하고 적절한 버전을 제안함 프로토타입과 실험용 코드는 v1로 올려 배포하는 대신, 실제 사용 준비가 끝날 때까지 Git 의존성으로 공유 하도록 권장 Erlang 디버거 edb 를 지원해 Gleam 소스 코드에 중단점을 설정하고 디버깅할 수 있음 새 gleam audit 명령으로 보안 권고가 있거나 사용 중단으로 표시된 의존성 버전을 CI에서도 감지할 수 있음 Gleam 패키지 관리 시스템은 유의적 버전 관리(SemVer) 를 바탕으로 버그나 빌드 실패 없이 함께 쓸 수 있는 패키지 버전을 판단함 지난 1년간 SemVer를 따르지 않는 신규 패키지가 크...",
+    "수집상태": "성공"
+  },
+  {
+    "source": "geeknews",
+    "title": "Motty - SSH, SFTP, 원격 데스크톱을 한 창에 통합한 오픈소스 서버 관리 앱",
+    "link": "https://news.hada.io/topic?id=40040&utm_source=geeknews&utm_medium=rss&utm_campaign=news",
+    "발행일": "2026-12-31T09:00:03+09:00",
+    "원문링크": "https://news.hada.io/topic?id=40040&utm_source=geeknews&utm_medium=rss&utm_campaign=news",
+    "요약정보": "실패 사유: 제목 키워드 일치 부족(1), 시도 URL: https://news.hada.io/topic?id=40040&utm_source=geeknews&utm_medium=rss&utm_campaign=news",
+    "수집상태": "실패"
+  },
+  {
+    "source": "geeknews",
+    "title": "EWM - Wayland 앱 창을 Emacs 버퍼로 관리하기",
+    "link": "https://news.hada.io/topic?id=40038&utm_source=geeknews&utm_medium=rss&utm_campaign=news",
+    "발행일": "2026-12-31T08:36:00+09:00",
+    "원문링크": "https://news.hada.io/topic?id=40038&utm_source=geeknews&utm_medium=rss&utm_campaign=news",
+    "요약정보": "실패 사유: 제목 키워드 일치 부족(1), 시도 URL: https://news.hada.io/topic?id=40038&utm_source=geeknews&utm_medium=rss&utm_campaign=news",
+    "수집상태": "실패"
+  },
+  {
+    "source": "TechCrunch AI",
+    "title": "How to get the AI pop-ups in your Google Docs to go away",
+    "link": "https://techcrunch.com/2026/12/30/how-to-turn-off-ai-in-your-google-docs/",
+    "발행일": "Wed, 30 Dec 2026 15:27:00 +0000",
+    "원문링크": "https://techcrunch.com/2026/12/30/how-to-turn-off-ai-in-your-google-docs/",
+    "요약정보": "It happened to me: I opened a Google Doc to write an article, and I was immediately confronted with a text box inviting me to “write with Gemini.” I looked for some button to swipe away the garish AI display, but I could not find it. Now, instead of writing the article I’m supposed to be working on, I am writing about how to get the AI pop-ups off your Google Docs screen. The first fix is pretty straightforward: That’s one annoying AI pop-up out of your way, but while you’re at it, why not turn ...",
+    "수집상태": "성공"
+  },
+  {
+    "source": "TechCrunch AI",
+    "title": "Meta has been selling a sunny story about AI, but in private, its chief AI officer painted a different picture",
+    "link": "https://techcrunch.com/2026/12/29/meta-has-been-selling-a-sunny-story-about-ai-but-in-private-its-chief-ai-officer-painted-a-different-picture/",
+    "발행일": "Wed, 30 Dec 2026 00:02:26 +0000",
+    "원문링크": "https://techcrunch.com/2026/12/29/meta-has-been-selling-a-sunny-story-about-ai-but-in-private-its-chief-ai-officer-painted-a-different-picture/",
+    "요약정보": "The New York Times reported Tuesday on private remarks that Alexandr Wang, Meta’s 29-year-old chief AI officer, made to startup founders this past summer at an event hosted by the investment firm Greenoaks, and they differ pretty dramatically from what his employer has been saying. While Mark Zuckerberg has publicly argued that AI should empower workers rather than replace them, Wang told his audience that AI will be better than people at building businesses, and that tech giants like Meta could...",
+    "수집상태": "성공"
+  },
+  {
+    "source": "TechCrunch AI",
+    "title": "We dug, we pestered, we published: our favorite scoops of 2026",
+    "link": "https://techcrunch.com/2026/12/29/we-dug-we-pestered-we-published-our-favorite-scoops-of-2026/",
+    "발행일": "Tue, 29 Dec 2026 23:23:56 +0000",
+    "원문링크": "https://techcrunch.com/2026/12/29/we-dug-we-pestered-we-published-our-favorite-scoops-of-2026/",
+    "요약정보": "Here at TechCrunch, we’re obsessed with the business of tech and with finding the original and interesting stories that give readers insight into this world. That means writing about founders and startups, as well as former upstarts that have turned into giants (ahem, Meta). Original reporting takes all kinds of forms —narrative features, stories that reveal an emerging trend, or articles that introduce readers to unknown or even secretive business leaders. And then there are scoops and investig...",
+    "수집상태": "성공"
+  },
+  {
+    "source": "TechCrunch AI",
+    "title": "XPeng CEO says humanoid robots could become more profitable than its cars",
+    "link": "https://techcrunch.com/2026/12/29/xpeng-ceo-says-humanoid-robots-could-become-more-profitable-than-its-cars/",
+    "발행일": "Tue, 29 Dec 2026 20:15:00 +0000",
+    "원문링크": "https://techcrunch.com/2026/12/29/xpeng-ceo-says-humanoid-robots-could-become-more-profitable-than-its-cars/",
+    "요약정보": "Chinese electric vehicle maker XPeng is betting that humanoid robots will be bigger than its car business — and sooner than some might expect. XPeng founder and CEO He Xiaopeng told TechCrunch in an exclusive interview that he expects the company’s humanoid robotics business to generate more profit than its automotive business within three to four years. It’s an ambitious aim for the automaker as it enters the humanoid robotics market, a nascent industry that has become increasingly crowded with...",
+    "수집상태": "성공"
+  },
+  {
+    "source": "TechCrunch AI",
+    "title": "Nvidia’s biggest startup bets since 2023, from AI labs to robots",
+    "link": "https://techcrunch.com/2026/12/29/nvidias-ai-empire-a-look-at-its-top-startup-investments/",
+    "발행일": "Tue, 29 Dec 2026 16:05:00 +0000",
+    "원문링크": "https://techcrunch.com/2026/12/29/nvidias-ai-empire-a-look-at-its-top-startup-investments/",
+    "요약정보": "No company has capitalized on the AI revolution more dramatically than Nvidia. Its revenue, profitability, and cash reserves have skyrocketed since the introduction of ChatGPT over four years ago — and the many competitive generative AI services that have launched since. That’s why when Nvidia found itself embroiled in crisis at the end of 2026, the reverberations extended far beyond the company itself. Nvidia’s high-performance GPUs power the most influential technology companies in the world, ...",
+    "수집상태": "성공"
+  }
+]
