@@ -97,7 +97,7 @@ trends_data_2차_2026-11-21_103226.json      ← ② 요약 포함 (근거 데�
 /rss-trend-idea-workflow all
 ```
 
-> 수집은 폴더별로 **동시에** 진행되므로 폴더 5개도 순서대로 돌리는 것보다 빠릅니다.
+> 수집은 폴더별로 **동시에** 진행되므로 폴더 6개도 순서대로 돌리는 것보다 빠릅니다.
 > 폴더마다 **각자의 실행시간**이 붙습니다. v1에서는 5개 폴더가 같은 시간값을 쓰는 문제가 있었습니다.
 
 ### 피드가 적은 폴더는 수집 개수 늘리기
@@ -108,6 +108,8 @@ trends_data_2차_2026-11-21_103226.json      ← ② 요약 포함 (근거 데�
 /rss-trend-idea-workflow 13_idea-ai-models -n 6
 ```
 
+> `15_idea-daily-life`(생활 정보)는 `-n`을 주지 않아도 피드별 5건씩 수집합니다. `all`로 실행할 때도 같습니다.
+
 ---
 
 ## 따라하기 3. 새 피드 폴더 추가하기
@@ -117,10 +119,10 @@ trends_data_2차_2026-11-21_103226.json      ← ② 요약 포함 (근거 데�
 **① 폴더 만들기**
 
 ```powershell
-mkdir 15_idea-hackernews
+mkdir 16_idea-hackernews
 ```
 
-**② `15_idea-hackernews/rss-feeds.json` 작성**
+**② `16_idea-hackernews/rss-feeds.json` 작성**
 
 ```json
 {
@@ -135,7 +137,7 @@ mkdir 15_idea-hackernews
 **③ 실행**
 
 ```
-/rss-trend-idea-workflow 15_idea-hackernews
+/rss-trend-idea-workflow 16_idea-hackernews
 ```
 
 ---

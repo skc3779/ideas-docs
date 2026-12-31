@@ -13,7 +13,7 @@
 [Step 1] RSS 피드 수집 → [Step 2] 원문 요약 추출 → [Step 3] AI 분석 + 아이디어 마크다운 생성
 ```
 
-- **Google 트렌드 / 뉴스** (경제·과학·AI), **GeekNews**, **TechCrunch AI**, **ByteByteGo**, **The Verge**, **OpenAI Blog**, **a16z Blog**, **Stratechery** 등 다양한 피드 소스를 지원합니다.
+- **Google 트렌드 / 뉴스** (경제·과학·AI), **GeekNews**, **TechCrunch AI**, **ByteByteGo**, **The Verge**, **OpenAI Blog**, **a16z Blog**, **Stratechery**, 생활 정보(**혼삶레터**, **요양뉴스** 등) 등 다양한 피드 소스를 지원합니다.
 - 수집된 트렌드 데이터를 AI가 분석하여 **Software / Data & AI / IT Services / YouTube & Media** 4개 카테고리로 구분된 비즈니스 아이디어를 제안합니다.
 - 각 아이디어는 **실현 가능성 점수(1~5점)** 및 **근거 RSS 피드 링크**와 함께 상세 실행 계획서로 저장됩니다.
 
@@ -61,7 +61,11 @@
 │   ├── rss-feeds.json
 │   └── *.md
 │
-└── 14_idea_bonus-feed/                 # 📂 The Rundown AI · Stratechery · a16z 등 보너스 피드
+├── 14_idea_bonus-feed/                 # 📂 The Rundown AI · Stratechery · a16z 등 보너스 피드
+│   ├── rss-feeds.json
+│   └── *.md
+│
+└── 15_idea-daily-life/                 # 📂 혼삶레터 · 삼쩜삼 · 요양뉴스 등 생활 정보 기반 아이디어
     ├── rss-feeds.json
     └── *.md
 ```
@@ -79,6 +83,7 @@
 | `12_idea-bytebytego` | ByteByteGo Blog, The Verge | 시스템 설계 + 테크 미디어 |
 | `13_idea-ai-models` | OpenAI Blog | AI 모델 최신 연구 및 발표 |
 | `14_idea_bonus-feed` | The Rundown AI, Stratechery, a16z Blog, Simon Willison's Blog | 전략·VC·AI 인사이트 뉴스레터 |
+| `15_idea-daily-life` | 혼삶레터, 삼쩜삼 블로그, 요양뉴스, 더스쿠프, 디멘시아뉴스, 아파트관리신문 | 1인가구·생활비·돌봄·주거 등 생활 정보 (피드별 5건) |
 
 ---
 
@@ -210,7 +215,7 @@ flowchart TD
 
 새로운 RSS 피드 폴더를 추가하려면:
 
-1. 새 폴더를 생성합니다 (예: `15_idea-mynewfeed/`)
+1. 새 폴더를 생성합니다 (예: `16_idea-mynewfeed/`)
 2. 해당 폴더에 `rss-feeds.json`을 작성합니다.
 
 ```json
@@ -224,7 +229,7 @@ flowchart TD
 4. 아래 커맨드로 실행합니다.
 
 ```
-/rss-trend-idea-workflow -f 15_idea-mynewfeed
+/rss-trend-idea-workflow -f 16_idea-mynewfeed
 ```
 
 ---
