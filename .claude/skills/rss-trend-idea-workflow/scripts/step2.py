@@ -109,6 +109,8 @@ FETCH_RETRIES = 3           # 같은 주소에 다시 시도하는 횟수(일시
 MAX_SEARCH_CANDIDATES = 3   # 원문 주소를 모를 때 검색 결과에서 열어 볼 최대 개수
 TITLE_MATCH_MIN = 0.6       # 제목이 같은 기사로 볼 최소 유사도(0~1)
 MAX_DATE_GAP = timedelta(days=3)  # 피드 발행일과 페이지 발행일의 허용 차이
+# 긴 제목이 똑같으면 더 넓게 본다. 페이지에 기사를 처음 쓴 날을 적는 사이트가 있다.
+MAX_DATE_GAP_EXACT = timedelta(days=14)
 BLOCKED_STATUS = {401, 403, 407, 429, 451}
 BLOCK_PAGE_MARKERS = [
     'just a moment', 'access denied', 'attention required', 'security check',
@@ -347,17 +349,20 @@ def check_same_article(item, requested_url, page):
         shown = (page['titles'] or ['제목 없음'])[0][:40]
         return False, f'제목이 다른 기사(유사도 {similarity:.2f}, 페이지 제목: {shown})'
     feed_date = parse_date(item.get('발행일'))
-    if feed_date and page['dates'] and all(abs(d - feed_date) > MAX_DATE_GAP for d in page['dates']):
+    exact = similarity >= 0.95 and len(compact(item_title_variants(item)[-1])) >= 15
+    max_gap = MAX_DATE_GAP_EXACT if exact else MAX_DATE_GAP
+    if feed_date and page['dates'] and all(abs(d - feed_date) > max_gap for d in page['dates']):
         return False, f"발행일이 다른 기사(페이지 {page['dates'][0]:%Y-%m-%d})"
     return True, f'제목 일치({similarity:.2f})'
 
 
 def body_mentions_title(item, text):
     """기사 주소는 맞는데 본문 대신 옆의 추천 목록만 읽힌 경우를 거른다.
-    제목 낱말이 4개 이상인데 본문에 하나도 없을 때만 다른 내용으로 본다."""
+    제목 낱말이 4개 이상인데 본문에 하나도 없을 때만 다른 내용으로 본다.
+    'ai'처럼 짧은 영문은 어느 글에나 있어 세지 않는다."""
     if not item.get('title'):
         return True
-    tokens = set(title_tokens(item_title_variants(item)[-1]))
+    tokens = {t for t in title_tokens(item_title_variants(item)[-1]) if len(t) > 2 or not t.isascii()}
     body = unicodedata.normalize('NFKC', text).lower()
     return len(tokens) < 4 or any(t in body for t in tokens)
 

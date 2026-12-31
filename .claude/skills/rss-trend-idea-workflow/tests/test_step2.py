@@ -121,6 +121,12 @@ class DirectFeed(unittest.TestCase):
         page = html(self.title, body_for('연말 환율 전망과 증시 마감'))
         self.assertIn('다른 글 목록', run(self.item, {YOYANG + '24515': page})[2])
 
+    def test_copyright_notice_sharing_only_ai_fails(self):
+        item = {'title': '"스페이스X, 앤트로픽 AI 도용했다가 적발"', 'link': 'https://science.example.com/view.php?key=1'}
+        body = ['제호와 주소, 등록번호와 등록일자를 알린다. 발행인과 편집인은 아래와 같다고 적혀 있다.',
+                '무단 전재, 재배포 및 AI 데이터 활용 금지. 대표전화와 청소년보호책임자를 안내한다.']
+        self.assertIn('다른 글 목록', run(item, {item['link']: html(item['title'].strip('"'), body)})[2])
+
     def test_retry_only_same_address_on_temporary_error(self):
         ok = html(self.title, body_for(self.title))
         summary, _, _, web, _ = run(self.item, {
@@ -175,6 +181,13 @@ class RelayFeed(unittest.TestCase):
     def test_same_title_but_old_date_fails(self):
         _, _, reason, _, _ = run(self.item(self.real), {self.real: self.page(date='2024-12-31T10:00:00+09:00')})
         self.assertIn('발행일이 다른 기사', reason)
+
+    def test_same_long_title_written_days_earlier_is_kept(self):
+        self.assertTrue(run(self.item(self.real), {self.real: self.page(date='2026-12-27T10:00:00+09:00')})[0])
+
+    def test_similar_title_from_last_week_fails(self):
+        page = self.page('서울경제진흥원 신임 대표에 이수연 전 경제실장 내정', '2026-12-24T10:00:00+09:00')
+        self.assertIn('발행일이 다른 기사', run(self.item(self.real), {self.real: page})[2])
 
     def test_trends_keyword_only_is_not_searched(self):
         item = {'title': '총학생회', 'link': 'https://trends.google.com/trending/rss?geo=KR'}
