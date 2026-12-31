@@ -28,7 +28,7 @@
 │       └── rss-trend-idea-workflow/    # ★ Claude Code 스킬 (v2, 권장)
 │           ├── SKILL.md                # Claude 실행 지침
 │           ├── GUIDE.md                # 따라하기 가이드 (v2)
-│           ├── scripts/                # step1.py · step2.py · check_outputs.py
+│           ├── scripts/                # step1.py · step2.py · check_outputs.py · total_summary.py
 │           ├── references/             # 아이디어 도출/점수 규칙
 │           └── templates/              # 보고서 템플릿
 │
@@ -65,9 +65,12 @@
 │   ├── rss-feeds.json
 │   └── *.md
 │
-└── 15_idea-daily-life/                 # 📂 혼삶레터 · 삼쩜삼 · 요양뉴스 등 생활 정보 기반 아이디어
-    ├── rss-feeds.json
-    └── *.md
+├── 15_idea-daily-life/                 # 📂 혼삶레터 · 삼쩜삼 · 요양뉴스 등 생활 정보 기반 아이디어
+│   ├── rss-feeds.json
+│   └── *.md
+│
+└── 99_idea-total-summary/              # ⭐ all 실행 결과를 하나로 묶은 종합 파일 (수집 대상 아님)
+    └── *_idea_Total_Summary.md
 ```
 
 ---
@@ -107,6 +110,8 @@ pip install feedparser requests beautifulsoup4 duckduckgo-search googlenewsdecod
 /rss-trend-idea-workflow 10_idea-google-search
 /rss-trend-idea-workflow all
 ```
+
+`all`로 실행하면 모든 폴더의 보고서와 검증이 끝난 뒤 `99_idea-total-summary/{yyyy-mm-dd_HHMMSS}_idea_Total_Summary.md`에 추천 아이디어와 전체 목록을 묶습니다.
 
 단계별 따라하기와 v1 대비 개선 사항은 [.claude/skills/rss-trend-idea-workflow/GUIDE.md](.claude/skills/rss-trend-idea-workflow/GUIDE.md)를 참고하세요.
 

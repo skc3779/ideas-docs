@@ -13,7 +13,8 @@
         ├─ ① step1.py   RSS 피드 수집        → trends_data_1차_{시간}.json
         ├─ ② step2.py   원문 방문·요약       → trends_data_2차_{시간}.json
         ├─ ③ Claude     아이디어 분석·작성   → {시간}_idea_*.md × 5
-        └─ ④ 검증       check_outputs.py     → PASS / FAIL
+        ├─ ④ 검증       check_outputs.py     → PASS / FAIL
+        └─ ⑤ 종합       all로 실행할 때만    → 99_idea-total-summary/{시각}_idea_Total_Summary.md
 ```
 
 ---
@@ -100,6 +101,19 @@ trends_data_2차_2026-11-21_103226.json      ← ② 요약 포함 (근거 데�
 > 수집은 폴더별로 **동시에** 진행되므로 폴더 6개도 순서대로 돌리는 것보다 빠릅니다.
 > 폴더마다 **각자의 실행시간**이 붙습니다. v1에서는 5개 폴더가 같은 시간값을 쓰는 문제가 있었습니다.
 
+### `all`이 끝나면 종합 파일부터 보기
+
+`all`로 실행하면 마지막에 모든 폴더의 결과를 한 파일로 묶어 줍니다.
+
+```
+99_idea-total-summary/2027-01-01_090000_idea_Total_Summary.md
+```
+
+- **먼저 볼 만한 아이디어** 3개 안팎과 고른 이유, 나머지 아이디어 표, 폴더끼리 겹치는 불편, 참고할 점이 들어 있습니다.
+- 파일 이름의 시각은 종합 파일을 만든 때입니다. 폴더별 실행시간은 파일 안의 "실행 개요" 표에 있습니다.
+- 실패하거나 건너뛴 폴더는 빠지고 이유가 적힙니다. 폴더 이름을 직접 적어 실행하면 종합 파일은 만들지 않습니다.
+- `99_idea-total-summary` 폴더에는 `rss-feeds.json`을 넣지 마세요. 넣으면 수집 대상으로 잡힙니다.
+
 ### 피드가 적은 폴더는 수집 개수 늘리기
 
 `13_idea-ai-models`처럼 피드가 1개뿐이면 기사가 3건밖에 모이지 않습니다. `-n`으로 피드별 개수를 늘리세요.
@@ -155,6 +169,9 @@ python .claude/skills/rss-trend-idea-workflow/scripts/step2.py -f 10_idea-google
 
 # ④ 보고서 검증 (-r 생략 시 최신 실행시간)
 python .claude/skills/rss-trend-idea-workflow/scripts/check_outputs.py -f 10_idea-google-search
+
+# ⑤ 종합 파일 검증 (-r 에 묶은 폴더와 실행시간을 모두 적음)
+python .claude/skills/rss-trend-idea-workflow/scripts/total_summary.py --check 99_idea-total-summary/{시각}_idea_Total_Summary.md -r 10_idea-google-search={실행시간} 11_idea-geeknews={실행시간}
 ```
 
 | 스크립트 | 주요 옵션 |
@@ -162,6 +179,7 @@ python .claude/skills/rss-trend-idea-workflow/scripts/check_outputs.py -f 10_ide
 | `step1.py` | `-f` 폴더, `-n` 피드별 개수(기본 3), `-i` 피드 JSON, `-o` 출력 경로 |
 | `step2.py` | `-f` 폴더, `-i` 1차 JSON(생략 시 최신), `-o` 출력 경로 |
 | `check_outputs.py` | `-f` 폴더, `-r` 실행시간(생략 시 최신) |
+| `total_summary.py` | `--prep` 종합에 넣을 값 출력, `--check` 종합 파일 검증, `-r` 폴더=실행시간(여러 개, 필수) |
 
 > v1처럼 `$env:PYTHONIOENCODING="utf-8";`를 앞에 붙일 필요가 없습니다.
 
@@ -211,10 +229,12 @@ python .claude/skills/rss-trend-idea-workflow/scripts/check_outputs.py -f 10_ide
 ├── scripts/
 │   ├── step1.py              # ① RSS 수집
 │   ├── step2.py              # ② 원문 요약
-│   └── check_outputs.py      # ④ 보고서 검증
+│   ├── check_outputs.py      # ④ 보고서 검증
+│   └── total_summary.py      # ⑤ 종합 자료 뽑기, 종합 파일 검증
 ├── references/
 │   └── idea-rules.md         # ③ 아이디어 도출, 점수, 파일 규칙
 └── templates/
     ├── main-summary.md       # 메인 보고서 틀
-    └── idea-detail.md        # 상세 보고서 틀
+    ├── idea-detail.md        # 상세 보고서 틀
+    └── total-summary.md      # 종합 파일 틀 (all 전용)
 ```

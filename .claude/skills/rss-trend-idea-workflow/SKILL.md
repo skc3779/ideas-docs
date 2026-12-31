@@ -1,18 +1,18 @@
 ---
 name: rss-trend-idea-workflow
-description: 지정 폴더의 rss-feeds.json에 정의된 RSS 피드에서 최신 기사를 수집·요약(step1/step2 파이썬 스크립트)하고, 그 근거로 Software / Data&AI / IT Services / Media 4개 분야 사업 아이디어 보고서(Main Summary 1개 + 상세 4개 마크다운)를 생성·검증한다. "/rss-trend-idea-workflow 10_idea-google-search", "오늘 트렌드로 아이디어 뽑아줘", "RSS 수집해서 아이디어 정리", "전체 폴더 아이디어 갱신" 같은 요청에 사용한다.
+description: 지정 폴더의 rss-feeds.json에 정의된 RSS 피드에서 최신 기사를 수집·요약(step1/step2 파이썬 스크립트)하고, 그 근거로 Software / Data&AI / IT Services / Media 4개 분야 사업 아이디어 보고서(Main Summary 1개 + 상세 4개 마크다운)를 생성·검증한다. `all`로 실행하면 마지막에 모든 폴더 결과를 종합 파일 하나로 묶는다. "/rss-trend-idea-workflow 10_idea-google-search", "오늘 트렌드로 아이디어 뽑아줘", "RSS 수집해서 아이디어 정리", "전체 폴더 아이디어 갱신" 같은 요청에 사용한다.
 argument-hint: "[폴더명 ... | all] [-n 피드별개수]"
 allowed-tools: Bash(python .claude/skills/rss-trend-idea-workflow/scripts/*), PowerShell(python .claude/skills/rss-trend-idea-workflow/scripts/*), Read, Write, Edit, Glob, Grep
 ---
 
 # RSS Trend Idea Workflow
 
-RSS 피드 수집(Step 1) → 원문 요약(Step 2) → 아이디어 보고서 5개 작성(Step 3) → 검증(Step 4)을 수행한다.
+RSS 피드 수집(Step 1) → 원문 요약(Step 2) → 아이디어 보고서 5개 작성(Step 3) → 검증(Step 4)을 수행한다. `all`이면 마지막에 종합 파일 1개를 더 만든다(Step 5).
 사람용 따라하기 안내는 [GUIDE.md](GUIDE.md)에 있다.
 
-- 스크립트: `.claude/skills/rss-trend-idea-workflow/scripts/` (`step1.py`, `step2.py`, `check_outputs.py`)
+- 스크립트: `.claude/skills/rss-trend-idea-workflow/scripts/` (`step1.py`, `step2.py`, `check_outputs.py`, `total_summary.py`)
 - Step 3 규칙: [references/idea-rules.md](references/idea-rules.md) (**Step 3 전에 반드시 읽는다**)
-- 출력 템플릿: [templates/main-summary.md](templates/main-summary.md), [templates/idea-detail.md](templates/idea-detail.md)
+- 출력 템플릿: [templates/main-summary.md](templates/main-summary.md), [templates/idea-detail.md](templates/idea-detail.md), [templates/total-summary.md](templates/total-summary.md)(`all` 전용)
 
 모든 명령은 **워크스페이스 루트**에서 실행한다. 경로에 `/`를 쓰므로 PowerShell과 Bash 모두에서 그대로 동작한다. 스크립트가 UTF-8 출력을 직접 설정하므로 `$env:PYTHONIOENCODING` 접두어는 필요 없다.
 
@@ -22,7 +22,7 @@ RSS 피드 수집(Step 1) → 원문 요약(Step 2) → 아이디어 보고서 5
 
 - 비어 있으면 대상은 `10_idea-google-search`이다.
 - `-f 폴더명` 형식(v1 호환)과 `폴더명` 형식을 모두 받는다. 폴더는 공백으로 구분해 여러 개 줄 수 있다.
-- `all`이면 루트 바로 아래에서 `rss-feeds.json`을 가진 폴더 전체가 대상이다. Glob `*/rss-feeds.json`으로 찾는다.
+- `all`이면 루트 바로 아래에서 `rss-feeds.json`을 가진 폴더 전체가 대상이다. Glob `*/rss-feeds.json`으로 찾는다. 종합 파일을 두는 `99_idea-total-summary`에는 `rss-feeds.json`이 없으므로 대상이 아니다. 이 폴더에 `rss-feeds.json`을 만들지 않는다.
 - `-n 숫자`가 있으면 step1.py에 그대로 넘긴다(피드별 수집 개수, 기본값 3). 피드가 1~2개뿐인 폴더(예: `13_idea-ai-models`)는 `-n 5`를 권장한다.
 - `15_idea-daily-life`는 `-n`이 없으면 `-n 5`로 실행한다. `all`이나 여러 폴더를 함께 실행할 때도 이 폴더에만 적용하고, 다른 폴더는 위 기본값을 따른다.
 - 대상 폴더가 없거나 `rss-feeds.json`이 없으면 그 폴더는 건너뛰고, 마지막 보고에 사유를 적는다.
@@ -71,10 +71,33 @@ python .claude/skills/rss-trend-idea-workflow/scripts/check_outputs.py -f {폴�
 - `[FAIL]`이 있으면 해당 파일을 Edit로 고치고 PASS가 될 때까지 다시 실행한다.
 - `[WARN] JSON에 없는 링크`가 나오면 그 링크가 근거로 쓰였는지 확인한다. 근거라면 JSON 링크로 바꾸고, 경쟁사 사이트처럼 단순 참고 링크라면 그대로 둔다.
 
-## 5. 최종 보고 (사용자에게)
+## 5. 종합 파일 (`all`일 때만)
+
+모든 폴더의 보고서와 검증이 끝난 뒤 **한 번만** 만든다. 폴더 이름을 직접 적어 실행했을 때는 만들지 않는다.
+
+1. 이번 실행에서 기록한 폴더별 RUN_ID로 자료를 뽑는다. 파일명을 보고 RUN_ID를 추측하거나 예전 실행 결과를 섞지 않는다.
+
+   ```
+   python .claude/skills/rss-trend-idea-workflow/scripts/total_summary.py --prep -r {폴더}={RUN_ID} {폴더}={RUN_ID} ...
+   ```
+
+   - 수집에 실패했거나 건너뛴 폴더, 보고서를 만들지 못한 폴더는 `-r`에서 빼고 종합 파일에 이유를 적는다.
+   - 보고서는 있지만 검증이 끝내 FAIL인 폴더는 `-r`에 넣는다. 그 아이디어는 나머지 표에만 두고 추천하지 않는다.
+   - 남은 폴더가 하나도 없으면 종합 파일을 만들지 않고 이유를 보고한다.
+2. 폴더별 Main Summary와 상세 보고서를 바탕으로 `templates/total-summary.md` 구조의 파일을 쓴다. 파일 이름과 첫 줄은 `--prep`이 출력한 `99_idea-total-summary/{시각}_idea_Total_Summary.md`와 `실행시간 : {시각}`을 그대로 쓴다. 표의 값과 링크도 출력된 줄을 그대로 옮긴다. 같은 이름의 파일이 있으면 덮어쓰지 말고 `--prep`을 다시 실행한다.
+3. 추천은 idea-rules.md 8절의 규칙으로 고른다.
+4. 같은 `-r` 값으로 검증하고, `[FAIL]`이 있으면 종합 파일만 고쳐 PASS가 될 때까지 다시 실행한다.
+
+   ```
+   python .claude/skills/rss-trend-idea-workflow/scripts/total_summary.py --check 99_idea-total-summary/{시각}_idea_Total_Summary.md -r {폴더}={RUN_ID} ...
+   ```
+
+## 6. 최종 보고 (사용자에게)
 
 폴더별로 다음을 짧게 보고한다.
 - RUN_ID, 수집 건수와 요약 성공 건수 (예: `15건 중 14건 성공`)
 - 아이디어 4개: 영역, 이름, 점수(정수)
 - 생성 파일 5개의 경로 링크와 검증 결과(PASS, WARN 건수)
 - 건너뛴 폴더나 데이터 한계가 있으면 그 사유
+
+`all`로 실행했으면 맨 앞에 종합 파일의 전체 경로와 검증 결과, 추천 아이디어(이름, 점수, 고른 이유 한 줄)를 적는다.
