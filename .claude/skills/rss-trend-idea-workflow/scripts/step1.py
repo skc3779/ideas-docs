@@ -1,4 +1,7 @@
-"""RSS 1차 수집: 피드별 최신 기사 제목/링크/원문링크/출처도메인을 JSON으로 저장한다.
+"""RSS 1차 수집: 피드별 최신 글의 제목/RSS 요약/링크/발행일을 JSON으로 저장한다.
+
+피드만 읽고 기사 페이지는 열지 않는다. 구글 뉴스의 원문 주소도 여기서 찾지 않고,
+읽을 글로 선택된 것만 step2.py 가 찾는다.
 
 사용 예 (워크스페이스 루트에서, PowerShell/Bash 공통):
     python .claude/skills/rss-trend-idea-workflow/scripts/step1.py -f 10_idea-google-search
@@ -17,6 +20,7 @@ import argparse
 import json
 import os
 import re
+import time
 from collections import Counter
 from datetime import datetime
 from urllib.parse import urlparse
@@ -30,18 +34,6 @@ except ImportError as e:
         f"[ERROR] 필수 패키지 누락: {e.name}\n"
         "  -> pip install -r .claude/skills/rss-trend-idea-workflow/requirements.txt"
     )
-
-try:
-    from ddgs import DDGS
-except Exception:
-    try:
-        from duckduckgo_search import DDGS
-    except Exception:
-        DDGS = None
-try:
-    from googlenewsdecoder import gnewsdecoder
-except Exception:
-    gnewsdecoder = None
 
 DEFAULT_FEEDS = {
     "Google 트렌드": "https://trends.google.com/trending/rss?geo=KR",
@@ -61,18 +53,13 @@ UA = {
     )
 }
 
-BAD_HOSTS = {
-    "namu.wiki",
-    "wikipedia.org",
-    "github.com",
-    "desktop.telegram.org",
-    "telegram.org",
-}
+DEFAULT_LIMIT = 15      # 피드별 목록 개수
+SUMMARY_MAX = 300       # RSS 요약 최대 글자 수
 
 
 def parse_args():
     parser = argparse.ArgumentParser(
-        description="RSS 1차 수집: 제목/링크/원문링크(해당 시) JSON 생성"
+        description="RSS 1차 수집: 제목/RSS 요약/링크/발행일 JSON 생성"
     )
     parser.add_argument(
         "-f", "--folder", default="10_idea-google-search",
@@ -84,9 +71,10 @@ def parse_args():
     )
     parser.add_argument("-o", "--output-json", default="", help="출력 JSON 경로")
     parser.add_argument(
-        "-n", "--limit", type=int, default=3,
-        help="피드별 수집 항목 수 (기본값: 3)",
+        "-n", "--limit", type=int, default=DEFAULT_LIMIT,
+        help=f"피드별 목록 개수 (기본값: {DEFAULT_LIMIT}). 본문을 여는 글 수가 아니다",
     )
+    parser.add_argument("-w", "--work", default="", help="저장한 파일 경로를 적어 둘 작업 폴더 (pipeline.py 용)")
     args = parser.parse_args()
 
     if not os.path.isdir(args.folder):
@@ -135,13 +123,6 @@ def host_of(url):
         return ""
 
 
-def path_of(url):
-    try:
-        return urlparse(url).path or "/"
-    except Exception:
-        return "/"
-
-
 def is_google_news_url(url):
     return "news.google.com" in (host_of(url) or "")
 
@@ -151,39 +132,9 @@ def is_google_trends_feed(url):
     return "trends.google." in (host_of(url) or "")
 
 
-def is_root_or_section_url(url):
-    p = path_of(url).rstrip("/")
-    if p == "":
-        return True
-    section_only = {"/news", "/sports", "/entertainment", "/economy", "/it", "/world"}
-    return p in section_only
-
-
-def looks_like_article_path(url):
-    p = path_of(url).lower()
-    if p in {"/", ""}:
-        return False
-    article_keywords = ["article", "arti", "view", "story", "news", "read", "/v/"]
-    if any(k in p for k in article_keywords):
-        return True
-    if re.search(r"/20\d{2}/\d{2}/\d{2}/", p):
-        return True
-    if re.search(r"[a-z0-9-]{20,}", p):
-        return True
-    return False
-
-
 def normalize_domain(domain_or_url):
     h = host_of(domain_or_url) if "://" in (domain_or_url or "") else (domain_or_url or "").lower()
     return h.replace("www.", "")
-
-
-def domain_matches(candidate_url, source_domain):
-    c = host_of(candidate_url)
-    s = normalize_domain(source_domain)
-    if not c or not s:
-        return False
-    return c == s or c.endswith("." + s)
 
 
 def extract_source_domain(entry):
@@ -197,125 +148,17 @@ def extract_source_domain(entry):
     return normalize_domain(href) if href else ""
 
 
-def extract_desc_links(entry):
-    desc = entry.get("description", "") if isinstance(entry, dict) else getattr(entry, "description", "")
-    if not desc:
-        return []
-    soup = BeautifulSoup(desc, "html.parser")
-    return [a.get("href", "").strip() for a in soup.find_all("a") if a.get("href", "").strip()]
-
-
-def title_tokens(title):
-    clean = re.sub(r"\s*-\s*[^-]+$", "", (title or "").lower())
-    tokens = re.findall(r"[가-힣a-z0-9]{2,}", clean)
-    stopwords = {"속보", "종합", "단독", "기자", "뉴스"}
-    return [t for t in tokens if t not in stopwords]
-
-
-def title_overlap_score(title, text):
-    ts = title_tokens(title)
-    if not ts:
-        return 0
-    lower = (text or "").lower()
-    return sum(1 for t in ts if t in lower)
-
-
-def score_candidate(url, source_domain):
-    host = host_of(url)
-    if not host or is_google_news_url(url) or host in BAD_HOSTS:
-        return -999
-    score = 0
-    if source_domain and domain_matches(url, source_domain):
-        score += 40
-    if looks_like_article_path(url):
-        score += 30
-    if is_root_or_section_url(url):
-        score -= 50
-    if not source_domain:
-        score += 5
-    return score
-
-
-def find_article_on_source_domain(title, source_domain):
-    if not source_domain or DDGS is None:
+def clean_summary(html, title):
+    """피드가 준 요약에서 태그를 떼고 줄인다. 제목을 되풀이할 뿐이면(구글 뉴스 검색) 비운다."""
+    soup = BeautifulSoup(html or "", "html.parser")
+    links = [a.get_text(" ", strip=True) for a in soup.select("ol li a")]
+    if links:       # 구글 전체 뉴스: 같은 사건을 다룬 다른 기사 제목들
+        return ("관련 기사: " + " / ".join(links[1:]))[:SUMMARY_MAX] if links[1:] else ""
+    text = re.sub(r"\s+", " ", soup.get_text(" ")).strip()
+    letters = re.sub(r"\W+", "", text)
+    if not letters or letters in re.sub(r"\W+", "", title or ""):
         return ""
-    query_title = re.sub(r"\s*-\s*[^-]+$", "", title or "")
-    try:
-        results = DDGS().text(f"site:{source_domain} {query_title}", max_results=8)
-    except Exception:
-        return ""
-
-    best_url, best_score = "", -999
-    for r in results or []:
-        candidate = r.get("href", "")
-        if not candidate:
-            continue
-        base_score = score_candidate(candidate, source_domain)
-        if base_score < 0:
-            continue
-        # 검색 결과의 title/snippet과 원제목 키워드 일치도 반영
-        overlap = title_overlap_score(title, f"{r.get('title', '')} {r.get('body', '')}")
-        if overlap < 2:
-            continue
-        total = base_score + overlap * 10
-        if total > best_score:
-            best_score, best_url = total, candidate
-    return best_url if best_score >= 60 else ""
-
-
-def resolve_google_news_url(entry):
-    source_domain = extract_source_domain(entry)
-    candidates = []
-
-    # 0) 전용 디코더로 Google 링크 직접 복원 (가장 신뢰도 높음)
-    if gnewsdecoder is not None:
-        try:
-            decoded = gnewsdecoder(entry.link)
-            if isinstance(decoded, dict) and decoded.get("decoded_url"):
-                candidates.append(decoded["decoded_url"])
-        except Exception:
-            pass
-
-    # 1) description 내부 링크
-    candidates.extend(extract_desc_links(entry))
-
-    # 2) 리다이렉트 체인 최종 URL
-    try:
-        resp = requests.get(entry.link, headers=UA, timeout=8, allow_redirects=True)
-        if resp.url:
-            candidates.append(resp.url)
-    except Exception:
-        pass
-
-    # 3) source[url]은 도메인 후보로만 사용 (기사 경로가 없으면 점수 낮음)
-    src = entry.get("source") if isinstance(entry, dict) else getattr(entry, "source", None)
-    if src:
-        if isinstance(src, dict):
-            src_url = src.get("href") or src.get("url")
-        else:
-            src_url = getattr(src, "href", "") or getattr(src, "url", "")
-        if src_url:
-            candidates.append(src_url)
-
-    best_url, best_score, seen = "", -999, set()
-    for c in candidates:
-        if not c or c in seen:
-            continue
-        seen.add(c)
-        s = score_candidate(c, source_domain)
-        if s > best_score:
-            best_score, best_url = s, c
-
-    if best_score >= 60:
-        return best_url, source_domain
-
-    # 4) 리다이렉트가 막히는 환경을 대비한 source-domain 제한 검색 복원
-    fallback = find_article_on_source_domain(getattr(entry, "title", ""), source_domain)
-    if fallback:
-        return fallback, source_domain
-
-    # 60점 미만이면 확정 실패로 반환 (step2에서 재탐색)
-    return "", source_domain
+    return text[:SUMMARY_MAX] + ("..." if len(text) > SUMMARY_MAX else "")
 
 
 def collect_google_trends(name, url, limit):
@@ -335,11 +178,13 @@ def collect_google_trends(name, url, limit):
             final_title = title
             link_node = item.find("link")
             final_link = link_node.text if link_node else ""
+        others = [n.text.strip() for n in item.find_all("ht:news_item_title")[1:] if n.text.strip()]
         pub = item.find("pubDate")
         rows.append({
             "source": name,
             "title": final_title,
             "link": final_link,
+            "RSS요약": ("관련 기사: " + " / ".join(others))[:SUMMARY_MAX] if others else "",
             "발행일": pub.text if pub else "",
         })
     return rows
@@ -348,6 +193,9 @@ def collect_google_trends(name, url, limit):
 def collect_rss(name, url, limit):
     rows = []
     d = feedparser.parse(url, agent=UA["User-Agent"])
+    if not d.entries:       # 구글 뉴스 검색 피드는 가끔 빈 목록을 준다
+        time.sleep(3)
+        d = feedparser.parse(url, agent=UA["User-Agent"])
     if not d.entries:
         print(f"  [WARN] {name}: 항목 0개 (피드 URL/접속 상태 확인 필요)")
     for entry in d.entries[:limit]:
@@ -355,12 +203,12 @@ def collect_rss(name, url, limit):
             "source": name,
             "title": entry.get("title", ""),
             "link": entry.get("link", ""),
+            "RSS요약": clean_summary(entry.get("summary", ""), entry.get("title", "")),
             "발행일": entry.get("published", "") or entry.get("updated", ""),
         }
         if is_google_news_url(row["link"]):
-            orig_url, source_domain = resolve_google_news_url(entry)
-            row["원문링크"] = orig_url
-            row["출처도메인"] = source_domain
+            row["원문링크"] = ""      # 선택된 글만 step2 에서 찾는다
+            row["출처도메인"] = extract_source_domain(entry)
         else:
             # 일반 피드는 link 자체가 원문 (geeknews/TechCrunch/OpenAI/ByteByteGo 등 공통)
             row["원문링크"] = row["link"]
@@ -387,12 +235,14 @@ def main():
         json.dump(data, f, ensure_ascii=False, indent=2)
 
     print(f"1차 수집 완료. 총 항목 수: {len(data)}")
-    for src, cnt in Counter(row["source"] for row in data).items():
-        print(f"  - {src}: {cnt}건")
-    unresolved = sum(1 for row in data if "원문링크" in row and not row["원문링크"])
-    if unresolved:
-        print(f"  - Google 뉴스 원문링크 미확정: {unresolved}건 (step2에서 재탐색)")
+    counts = Counter(row["source"] for row in data)
+    for src in feeds:
+        print(f"  - {src}: {counts[src]}건" + ("" if counts[src] else "  [WARN] 0건"))
     print(f"저장 파일: {args.output_json}")
+    if args.work:
+        os.makedirs(args.work, exist_ok=True)
+        with open(os.path.join(args.work, "1차.txt"), "w", encoding="utf-8") as f:
+            f.write(args.output_json)
 
 
 if __name__ == "__main__":

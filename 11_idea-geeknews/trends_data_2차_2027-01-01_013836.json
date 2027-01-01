@@ -1,0 +1,92 @@
+[
+  {
+    "source": "geeknews",
+    "title": "Anthropic이 Claude Desktop으로 고객 PC를 무단 검사했다며 집단소송 제기",
+    "link": "https://news.hada.io/topic?id=40080&utm_source=geeknews&utm_medium=rss&utm_campaign=news",
+    "발행일": "2027-01-01T00:35:58+09:00",
+    "원문링크": "https://news.hada.io/topic?id=40080&utm_source=geeknews&utm_medium=rss&utm_campaign=news",
+    "요약정보": "발행 2027-01-01 · 작성 neo 출처 https://news.hada.io/topic?id=40080 2026년 12월 30일 미국 캘리포니아 북부 연방지방법원에 Anthropic을 상대로 한 사생활 침해 집단소송 소장 이 제출됨 원고 측은 Anthropic이 Claude Desktop을 통해 일부 고객의 컴퓨터를 동의 없이 검사 했다고 주장함 소장에서 컴퓨터 검사에 사용했다고 지목한 프로그램은 Umber Finch 소장에 담긴 내용은 원고 측의 주장이며, 법원은 아직 사실관계에 대한 판단을 내리지 않음 법원은 아직 이 사건을 집단소송으로 진행하도록 허가하지 않음 2026년 12월 30일 미국 캘리포니아 북부 연방지방법원에 접수된 Boswell v. Anthropic, PBC 의 사건번호는 3:26-cv-17205 Hall Attorneys가 공개한 소장 은 56쪽 분량으로, 법원 전자소송 기록상 문서 번호는 ECF No. 원고 측은 Anthropic이 Claude Desk...",
+    "수집상태": "성공"
+  },
+  {
+    "source": "geeknews",
+    "title": "4chan이 모든 게시판에서 실사 포르노를 금지함",
+    "link": "https://news.hada.io/topic?id=40079&utm_source=geeknews&utm_medium=rss&utm_campaign=news",
+    "발행일": "2027-01-01T00:32:59+09:00",
+    "원문링크": "https://news.hada.io/topic?id=40079&utm_source=geeknews&utm_medium=rss&utm_campaign=news",
+    "요약정보": "발행 2027-01-01 · 작성 neo 출처 https://news.hada.io/topic?id=40079 4chan이 공통 규칙 제5조를 개정해 공지 당일부터 사이트 전역에서 실사 포르노 게시를 금지 함 금지 대상은 신원을 식별할 수 있는 사람의 나체나 성행위를 묘사한 성적으로 노골적인 이미지와 영상임 특정 인물을 식별할 수 있는 딥페이크 등 컴퓨터로 생성한 콘텐츠에도 같은 금지 기준이 적용됨 2D 성인 그림은 기존대로 허용 되며 해당 NSFW 게시판에 올릴 수 있음 4chan은 사이트 내 실사 성인물을 모두 삭제할 예정이며 이용자에게 관련 게시물 신고를 요청함 4chan은 공지 당일부터 모든 게시판에 개정된 공통 규칙 제5조를 적용함 금지 대상 은 신원을 식별할 수 있는 사람의 나체나 성행위를 묘사한 성적으로 노골적인 이미지와 영상임 딥페이크처럼 컴퓨터로 특정 인물을 재현한 콘텐츠에도 같은 기준을 적용함 딥페이크처럼 컴퓨터로 특정 인물을 재현한 콘텐츠에도 같은 기준을 적용함 ...",
+    "수집상태": "성공"
+  },
+  {
+    "source": "geeknews",
+    "title": "tgk - 터미널과 코딩 에이전트에 대화형 그래픽을 띄우는 도구",
+    "link": "https://news.hada.io/topic?id=40077&utm_source=geeknews&utm_medium=rss&utm_campaign=news",
+    "발행일": "2026-12-31T22:36:33+09:00",
+    "원문링크": "https://news.hada.io/topic?id=40077&utm_source=geeknews&utm_medium=rss&utm_campaign=news",
+    "요약정보": "발행 2026-12-31 · 작성 neo 출처 https://news.hada.io/topic?id=40077 Terminal Graphics Kit(tgk)는 로컬이나 SSH 연결을 통해 터미널로 픽셀을 직접 전송 해 셸에서 차트를 탐색하고 웹사이트와 WebGL 앱을 조작할 수 있는 오픈소스 도구 tg CLI, Claude Code 플러그인, Rust 라이브러리로 무료 제공 Claude Code 플러그인으로 대화 안에 차트와 웹 페이지를 표시 하고 새 데이터가 들어올 때마다 기존 차트를 실시간으로 갱신할 수 있음 Rust 라이브러리로 터미널이 직접 그리는 텍스트와 실시간 그래픽을 결합 해 글자 뒤나 위, 옆에 그래픽을 배치할 수 있음 터미널에 맞춰 프레임 전송 속도를 조절하고 변경된 픽셀만 보내 유휴 상태에서는 CPU를 사용하지 않음 무료 오픈소스 도구인 tgk는 로컬이나 SSH 연결을 통해 터미널로 픽셀을 직접 전송해 초당 60프레임 으로 그래픽을 표시 tg CLI 로 셸에서 이...",
+    "수집상태": "성공"
+  },
+  {
+    "source": "geeknews",
+    "title": "Tell HN: 새해 복 많이 받으세요",
+    "link": "https://news.hada.io/topic?id=40076&utm_source=geeknews&utm_medium=rss&utm_campaign=news",
+    "발행일": "2026-12-31T22:33:33+09:00",
+    "원문링크": "https://news.hada.io/topic?id=40076&utm_source=geeknews&utm_medium=rss&utm_campaign=news",
+    "요약정보": "발행 2026-12-31 · 작성 neo 출처 https://news.hada.io/topic?id=40076 from sympy import nextprime 으로 함수를 불러와 print(nextprime(2017)) 로 2017 다음 소수 를 출력함 Ask HN: 여러분은 2027년에 어떤 일이 일어날 것으로 예상하시나요? 1024바이트로 Python 인터프리터 만들기 comeonbro: 올해는 살면서 겪은 다른 어느 해와도 비교가 안 될 만큼 파란만장한 한 해가 될 가능성이 매우 높음. 인류 역사상 가장 파란만장한 해 가 될 가능성도 꽤 있음. quietfox: 자신과 가족, 각자의 분야와 공동체를 위해 올해를 우리 모두의 해로 만들어 봤으면 함. 아무리 작은 한 걸음이라도 의미가 있음. 다들 행운을 빌고, 재밌게 지내되 죽지는 말길! PetahNZ: 좋든 싫든 AI의 해 가 될 것임.",
+    "수집상태": "성공"
+  },
+  {
+    "source": "geeknews",
+    "title": "Show GN: 사이트 색인 설정을 크롤러 순서대로 확인하는 파이썬 스크립트를 만들었습니다",
+    "link": "https://news.hada.io/topic?id=40075&utm_source=geeknews&utm_medium=rss&utm_campaign=news",
+    "발행일": "2026-12-31T22:16:06+09:00",
+    "원문링크": "https://news.hada.io/topic?id=40075&utm_source=geeknews&utm_medium=rss&utm_campaign=news",
+    "요약정보": "발행 2026-12-31 · 작성 ktw2378 출처 https://news.hada.io/topic?id=40075 제작했던 사이트 두 곳에서 사이트맵 수정일이 전부 오늘 날짜로 찍혀있고 canonical도 빠져있더라고요. 매번 손으로 보던 걸 seo-index-check로 옮겼는데 원래 전자책 부록으로 만들다가 따로 올렸습니다. 파이썬 3.9 이상이면 따로 설치할건 없어요! python3 seo-index-check/scripts/check_site.py https://example.com 결과는 높음, 중간, 낮음, 참고로 나눴는데 공개 사이트 세 곳에 돌려보면서 기준을 잡았습니다. noindex가 걸렸거나 사이트맵에 있는데 안 열리는 페이지는 높음으로 뜹니다. robots.txt가 사이트 전체를 막고 있을 때도 마찬가지고요. 파일이 아예 없는 건 크롤링이 막히지는 않고 사이트맵 주소를 알릴 곳이 없을 뿐이라 중간으로 뒀습니다..! H1이 빠진 페이지는 지금 중간으로 두고 있는...",
+    "수집상태": "성공"
+  },
+  {
+    "source": "TechCrunch AI",
+    "title": "How to get the AI pop-ups in your Google Docs to go away",
+    "link": "https://techcrunch.com/2026/12/30/how-to-turn-off-ai-in-your-google-docs/",
+    "발행일": "Wed, 30 Dec 2026 15:27:00 +0000",
+    "원문링크": "https://techcrunch.com/2026/12/30/how-to-turn-off-ai-in-your-google-docs/",
+    "요약정보": "It happened to me: I opened a Google Doc to write an article, and I was immediately confronted with a text box inviting me to “write with Gemini.” I looked for some button to swipe away the garish AI display, but I could not find it. Now, instead of writing the article I’m supposed to be working on, I am writing about how to get the AI pop-ups off your Google Docs screen. The first fix is pretty straightforward: That’s one annoying AI pop-up out of your way, but while you’re at it, why not turn ...",
+    "수집상태": "성공"
+  },
+  {
+    "source": "TechCrunch AI",
+    "title": "Meta has been selling a sunny story about AI, but in private, its chief AI officer painted a different picture",
+    "link": "https://techcrunch.com/2026/12/29/meta-has-been-selling-a-sunny-story-about-ai-but-in-private-its-chief-ai-officer-painted-a-different-picture/",
+    "발행일": "Wed, 30 Dec 2026 00:02:26 +0000",
+    "원문링크": "https://techcrunch.com/2026/12/29/meta-has-been-selling-a-sunny-story-about-ai-but-in-private-its-chief-ai-officer-painted-a-different-picture/",
+    "요약정보": "The New York Times reported Tuesday on private remarks that Alexandr Wang, Meta’s 29-year-old chief AI officer, made to startup founders this past summer at an event hosted by the investment firm Greenoaks, and they differ pretty dramatically from what his employer has been saying. While Mark Zuckerberg has publicly argued that AI should empower workers rather than replace them, Wang told his audience that AI will be better than people at building businesses, and that tech giants like Meta could...",
+    "수집상태": "성공"
+  },
+  {
+    "source": "TechCrunch AI",
+    "title": "We dug, we pestered, we published: our favorite scoops of 2026",
+    "link": "https://techcrunch.com/2026/12/29/we-dug-we-pestered-we-published-our-favorite-scoops-of-2026/",
+    "발행일": "Tue, 29 Dec 2026 23:23:56 +0000",
+    "원문링크": "https://techcrunch.com/2026/12/29/we-dug-we-pestered-we-published-our-favorite-scoops-of-2026/",
+    "요약정보": "Here at TechCrunch, we’re obsessed with the business of tech and with finding the original and interesting stories that give readers insight into this world. That means writing about founders and startups, as well as former upstarts that have turned into giants (ahem, Meta). Original reporting takes all kinds of forms —narrative features, stories that reveal an emerging trend, or articles that introduce readers to unknown or even secretive business leaders. And then there are scoops and investig...",
+    "수집상태": "성공"
+  },
+  {
+    "source": "TechCrunch AI",
+    "title": "XPeng CEO says humanoid robots could become more profitable than its cars",
+    "link": "https://techcrunch.com/2026/12/29/xpeng-ceo-says-humanoid-robots-could-become-more-profitable-than-its-cars/",
+    "발행일": "Tue, 29 Dec 2026 20:15:00 +0000",
+    "원문링크": "https://techcrunch.com/2026/12/29/xpeng-ceo-says-humanoid-robots-could-become-more-profitable-than-its-cars/",
+    "요약정보": "Chinese electric vehicle maker XPeng is betting that humanoid robots will be bigger than its car business — and sooner than some might expect. XPeng founder and CEO He Xiaopeng told TechCrunch in an exclusive interview that he expects the company’s humanoid robotics business to generate more profit than its automotive business within three to four years. It’s an ambitious aim for the automaker as it enters the humanoid robotics market, a nascent industry that has become increasingly crowded with...",
+    "수집상태": "성공"
+  },
+  {
+    "source": "TechCrunch AI",
+    "title": "Nvidia’s biggest startup bets since 2023, from AI labs to robots",
+    "link": "https://techcrunch.com/2026/12/29/nvidias-ai-empire-a-look-at-its-top-startup-investments/",
+    "발행일": "Tue, 29 Dec 2026 16:05:00 +0000",
+    "원문링크": "https://techcrunch.com/2026/12/29/nvidias-ai-empire-a-look-at-its-top-startup-investments/",
+    "요약정보": "No company has capitalized on the AI revolution more dramatically than Nvidia. Its revenue, profitability, and cash reserves have skyrocketed since the introduction of ChatGPT over four years ago — and the many competitive generative AI services that have launched since. That’s why when Nvidia found itself embroiled in crisis at the end of 2026, the reverberations extended far beyond the company itself. Nvidia’s high-performance GPUs power the most influential technology companies in the world, ...",
+    "수집상태": "성공"
+  }
+]

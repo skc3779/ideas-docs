@@ -7,15 +7,19 @@
 
 ## 📌 개요
 
-이 레포지토리는 **`rss-trend-idea-workflow`** 스킬을 활용하여 다음의 3단계 파이프라인을 자동으로 수행합니다.
+이 레포지토리는 **`rss-trend-idea-workflow`** 스킬을 활용하여 다음 파이프라인을 자동으로 수행합니다.
 
 ```
-[Step 1] RSS 피드 수집 → [Step 2] 원문 요약 추출 → [Step 3] AI 분석 + 아이디어 마크다운 생성
+[수집] 제목·RSS 요약 → [판단] 읽을 글 고르기 → [상세 수집] 선택한 글의 본문 요약 → [분석] 근거표 → [아이디어] 결정표 → [작성] 추천 문서는 모델, 나머지 보고서는 스크립트
 ```
 
-- **Google 트렌드 / 뉴스** (경제·과학·AI), **GeekNews**, **TechCrunch AI**, **ByteByteGo**, **The Verge**, **OpenAI Blog**, **a16z Blog**, **Stratechery** 등 다양한 피드 소스를 지원합니다.
+Claude Code 스킬(v2)은 수집·분석·작성을 Sonnet 5.6이, 판단·아이디어·종합을 Opus 5.6이 맡습니다. `all`로 실행하면 종합 단계가 폴더별 보고서를 저장된 원문과 대조해, 틀린 사실을 폴더 보고서에서도 바로잡습니다.
+
+토큰 비용을 줄이려고 **먼저 볼 만한 아이디어**(여러 폴더는 전체에서 3개, 폴더 하나는 1개)만 실행 계획까지 자세히 씁니다. 나머지 아이디어는 판정과 근거를 담은 짧은 문서이며, 스크립트가 결정표의 문장을 그대로 옮겨 만듭니다.
+
+- **Google 트렌드 / 뉴스** (경제·과학·AI), **GeekNews**, **TechCrunch AI**, **ByteByteGo**, **The Verge**, **OpenAI Blog**, **a16z Blog**, **Stratechery**, 생활 정보(**혼삶레터**, **요양뉴스** 등) 등 다양한 피드 소스를 지원합니다.
 - 수집된 트렌드 데이터를 AI가 분석하여 **Software / Data & AI / IT Services / YouTube & Media** 4개 카테고리로 구분된 비즈니스 아이디어를 제안합니다.
-- 각 아이디어는 **실현 가능성 점수(1~5점)** 및 **근거 RSS 피드 링크**와 함께 상세 실행 계획서로 저장됩니다.
+- 각 아이디어는 **실현 가능성 점수(1~5점)** 및 **근거 RSS 피드 링크**와 함께 저장됩니다. Claude Code 스킬(v2)은 먼저 볼 만한 아이디어만 상세 실행 계획서로 씁니다.
 
 ---
 
@@ -24,11 +28,12 @@
 ```
 06_ideas-docs/
 ├── .claude/
+│   ├── agents/                         # 역할별 하위 에이전트 정의 (모델, effort, 도구)
 │   └── skills/
 │       └── rss-trend-idea-workflow/    # ★ Claude Code 스킬 (v2, 권장)
 │           ├── SKILL.md                # Claude 실행 지침
 │           ├── GUIDE.md                # 따라하기 가이드 (v2)
-│           ├── scripts/                # step1.py · step2.py · check_outputs.py
+│           ├── scripts/                # pipeline.py · reports.py · corrections.py · step1.py · step2.py · check_outputs.py · total_summary.py
 │           ├── references/             # 아이디어 도출/점수 규칙
 │           └── templates/              # 보고서 템플릿
 │
@@ -61,9 +66,16 @@
 │   ├── rss-feeds.json
 │   └── *.md
 │
-└── 14_idea_bonus-feed/                 # 📂 The Rundown AI · Stratechery · a16z 등 보너스 피드
-    ├── rss-feeds.json
-    └── *.md
+├── 14_idea_bonus-feed/                 # 📂 The Rundown AI · Stratechery · a16z 등 보너스 피드
+│   ├── rss-feeds.json
+│   └── *.md
+│
+├── 15_idea-daily-life/                 # 📂 혼삶레터 · 삼쩜삼 · 요양뉴스 등 생활 정보 기반 아이디어
+│   ├── rss-feeds.json
+│   └── *.md
+│
+└── 99_idea-total-summary/              # ⭐ all 실행 결과를 하나로 묶은 종합 파일 (수집 대상 아님)
+    └── *_idea_Total_Summary.md
 ```
 
 ---
@@ -79,6 +91,7 @@
 | `12_idea-bytebytego` | ByteByteGo Blog, The Verge | 시스템 설계 + 테크 미디어 |
 | `13_idea-ai-models` | OpenAI Blog | AI 모델 최신 연구 및 발표 |
 | `14_idea_bonus-feed` | The Rundown AI, Stratechery, a16z Blog, Simon Willison's Blog | 전략·VC·AI 인사이트 뉴스레터 |
+| `15_idea-daily-life` | 혼삶레터, 삼쩜삼 블로그, 요양뉴스, 더스쿠프, 디멘시아뉴스, 아파트관리신문 | 1인가구·생활비·돌봄·주거 등 생활 정보 |
 
 ---
 
@@ -103,6 +116,10 @@ pip install feedparser requests beautifulsoup4 duckduckgo-search googlenewsdecod
 /rss-trend-idea-workflow all
 ```
 
+피드마다 최신 글 15건의 제목과 요약만 모으고(`-n`으로 변경), 그 가운데 선택한 글(폴더마다 최대 12건)만 본문을 엽니다. 제외한 글과 이유는 데이터 JSON에 남습니다.
+
+`all`로 실행하면 모든 폴더의 보고서와 검증이 끝난 뒤 `99_idea-total-summary/{yyyy-mm-dd_HHMMSS}_idea_Total_Summary.md`에 추천 아이디어와 전체 목록을 묶습니다.
+
 단계별 따라하기와 v1 대비 개선 사항은 [.claude/skills/rss-trend-idea-workflow/GUIDE.md](.claude/skills/rss-trend-idea-workflow/GUIDE.md)를 참고하세요.
 
 ### AI 에이전트를 통한 실행 (Antigravity, v1)
@@ -124,7 +141,7 @@ Antigravity IDE (또는 호환 AI 에이전트)에서 슬래시 커맨드로 전
 
 ---
 
-### 수동 실행 (단계별)
+### 수동 실행 (단계별, v1)
 
 #### Step 1 — RSS 피드 1차 수집
 
@@ -180,18 +197,20 @@ AI 에이전트는 수집된 요약 데이터를 바탕으로 아래 4개 카테
 
 ```mermaid
 flowchart TD
-    A["rss-feeds.json (피드 목록 정의)"] --> B["step1.py 1차 수집 (제목·링크·원문링크)"]
+    A["rss-feeds.json (피드 목록 정의)"] --> B["step1.py 목록 수집 (제목·RSS 요약·링크)"]
     B --> C["trends_data_1차_*.json"]
-    C --> D["step2.py 2차 수집 (원문 파싱·요약)"]
+    C --> J["판단: 선택 / 보류 / 제외"]
+    J --> D["step2.py 선택한 글만 본문 파싱·요약"]
     D --> E["trends_data_2차_*.json"]
-    E --> F["AI 에이전트 분석 (트렌드 인사이트 도출)"]
+    E --> K["글마다 근거표"]
+    K --> F["아이디어 결정표 (판정·점수)"]
     F --> G["Main_Summary.md (트렌드 종합 리포트)"]
     F --> H["idea_*.md × 4 (비즈니스 아이디어 실행 계획서)"]
 ```
 
 **핵심 기술 포인트:**
-- Google News URL의 경우 `googlenewsdecoder` + HTTP 리다이렉트 추적 + DuckDuckGo 검색으로 원문 URL을 복원합니다.
-- `step2.py`는 기사 본문 추출 시 `<article>` 태그 우선 파싱, 메뉴/네비게이션 노이즈 필터링, 제목 키워드 일치도 검증을 수행합니다.
+- Google News URL의 경우 `googlenewsdecoder` + HTTP 리다이렉트 추적 + DuckDuckGo 검색으로 원문 URL을 복원합니다. 선택한 글만 `step2.py`에서 복원합니다.
+- `step2.py`는 기사 본문 추출 시 `<article>` 태그 우선 파싱, 메뉴/네비게이션 노이즈 필터링, 같은 기사인지 확인(피드가 준 주소, 제목 유사도, 발행일)을 수행합니다. 원문을 읽지 못하면 다른 기사로 대신하지 않고 `실패`로 적습니다.
 - 요약문은 120자 미만이면 품질 기준 미달로 재시도(최대 3회)합니다.
 
 ---
@@ -210,7 +229,7 @@ flowchart TD
 
 새로운 RSS 피드 폴더를 추가하려면:
 
-1. 새 폴더를 생성합니다 (예: `15_idea-mynewfeed/`)
+1. 새 폴더를 생성합니다 (예: `16_idea-mynewfeed/`)
 2. 해당 폴더에 `rss-feeds.json`을 작성합니다.
 
 ```json
@@ -224,7 +243,7 @@ flowchart TD
 4. 아래 커맨드로 실행합니다.
 
 ```
-/rss-trend-idea-workflow -f 15_idea-mynewfeed
+/rss-trend-idea-workflow -f 16_idea-mynewfeed
 ```
 
 ---

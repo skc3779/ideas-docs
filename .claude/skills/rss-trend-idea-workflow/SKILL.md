@@ -1,78 +1,63 @@
 ---
 name: rss-trend-idea-workflow
-description: 지정 폴더의 rss-feeds.json에 정의된 RSS 피드에서 최신 기사를 수집·요약(step1/step2 파이썬 스크립트)하고, 그 근거로 Software / Data&AI / IT Services / Media 4개 분야 사업 아이디어 보고서(Main Summary 1개 + 상세 4개 마크다운)를 생성·검증한다. "/rss-trend-idea-workflow 10_idea-google-search", "오늘 트렌드로 아이디어 뽑아줘", "RSS 수집해서 아이디어 정리", "전체 폴더 아이디어 갱신" 같은 요청에 사용한다.
-argument-hint: "[폴더명 ... | all] [-n 피드별개수]"
-allowed-tools: Bash(python .claude/skills/rss-trend-idea-workflow/scripts/*), PowerShell(python .claude/skills/rss-trend-idea-workflow/scripts/*), Read, Write, Edit, Glob, Grep
+description: 지정 폴더의 rss-feeds.json에 정의된 RSS 피드에서 글 목록을 모으고, 읽을 글만 골라 본문을 요약한 뒤, 그 근거로 Software / Data&AI / IT Services / Media 4개 분야 사업 아이디어 보고서(Main Summary 1개 + 상세 4개 마크다운)를 생성·검증한다. 단계마다 정해진 Claude 모델의 하위 에이전트가 맡는다. `all`로 실행하면 마지막에 모든 폴더 결과를 종합 파일 하나로 묶는다. "/rss-trend-idea-workflow 10_idea-google-search", "오늘 트렌드로 아이디어 뽑아줘", "RSS 수집해서 아이디어 정리", "전체 폴더 아이디어 갱신" 같은 요청에 사용한다.
+argument-hint: "[폴더명 ... | all] [-n 피드별목록개수]"
+allowed-tools: Bash(python .claude/skills/rss-trend-idea-workflow/scripts/*), PowerShell(python .claude/skills/rss-trend-idea-workflow/scripts/*), Agent, Read, Write, Edit, Glob, Grep
 ---
 
 # RSS Trend Idea Workflow
 
-RSS 피드 수집(Step 1) → 원문 요약(Step 2) → 아이디어 보고서 5개 작성(Step 3) → 검증(Step 4)을 수행한다.
-사람용 따라하기 안내는 [GUIDE.md](GUIDE.md)에 있다.
+이 세션은 **진행만 맡는다**. 순서, RUN_ID, 검사, 보고서 채우기는 `pipeline.py`가 하고, 글을 읽고 판단하는 일은 역할별 하위 에이전트가 한다. 기사, 지시 파일, 중간 파일, 보고서를 이 세션에서 읽거나 쓰지 않는다.
 
-- 스크립트: `.claude/skills/rss-trend-idea-workflow/scripts/` (`step1.py`, `step2.py`, `check_outputs.py`)
-- Step 3 규칙: [references/idea-rules.md](references/idea-rules.md) (**Step 3 전에 반드시 읽는다**)
-- 출력 템플릿: [templates/main-summary.md](templates/main-summary.md), [templates/idea-detail.md](templates/idea-detail.md)
+| 순서 | 에이전트 (`.claude/agents/`) | 모델, effort | 하는 일 |
+|---|---|---|---|
+| 1 수집 | `rss-collect` | Sonnet 5.6, low | 모든 폴더의 제목과 RSS 요약만 모은다 |
+| 2 판단 | `rss-judge` | Opus 5.6, medium | 본문을 읽을 글을 선택, 보류, 제외로 나눈다 |
+| 3 상세 수집 | `rss-collect` | Sonnet 5.6, low | 선택된 글만 본문을 읽고 요약한다 |
+| 4 분석 | `rss-analyze` | Sonnet 5.6, medium | 폴더별 근거표. 한 번에 폴더 3개까지 맡는다 |
+| 5 아이디어 | `rss-idea` | Opus 5.6, high | 폴더별 아이디어 4개의 판정과 점수. 먼저 볼 만한 것(여러 폴더는 3개, 폴더 하나는 1개)만 자세한 계획 |
+| 6 보고서 | `rss-write` | Sonnet 5.6, medium | 먼저 볼 만한 아이디어의 상세 문서. 나머지 문서와 메인은 스크립트가 채운다 |
+| 7 종합 | `rss-total` | Opus 5.6, medium | `all`일 때만. 원문과 대조해 틀린 사실을 수정표에 적고 추천 이유를 쓴다 |
 
-모든 명령은 **워크스페이스 루트**에서 실행한다. 경로에 `/`를 쓰므로 PowerShell과 Bash 모두에서 그대로 동작한다. 스크립트가 UTF-8 출력을 직접 설정하므로 `$env:PYTHONIOENCODING` 접두어는 필요 없다.
-
-## 0. 인자 해석
+## 1. 시작
 
 입력 인자: `$ARGUMENTS`
 
-- 비어 있으면 대상은 `10_idea-google-search`이다.
-- `-f 폴더명` 형식(v1 호환)과 `폴더명` 형식을 모두 받는다. 폴더는 공백으로 구분해 여러 개 줄 수 있다.
-- `all`이면 루트 바로 아래에서 `rss-feeds.json`을 가진 폴더 전체가 대상이다. Glob `*/rss-feeds.json`으로 찾는다.
-- `-n 숫자`가 있으면 step1.py에 그대로 넘긴다(피드별 수집 개수, 기본값 3). 피드가 1~2개뿐인 폴더(예: `13_idea-ai-models`)는 `-n 5`를 권장한다.
-- 대상 폴더가 없거나 `rss-feeds.json`이 없으면 그 폴더는 건너뛰고, 마지막 보고에 사유를 적는다.
-
-## 1~2. 수집 (Step 1 → Step 2)
-
-폴더마다 아래 두 명령을 **순서대로** 실행한다. 둘 다 네트워크 대기 때문에 각각 1~3분이 걸리므로 timeout은 `600000`으로 준다.
+워크스페이스 루트에서 실행한다(PowerShell, Bash 모두 같다).
 
 ```
-python .claude/skills/rss-trend-idea-workflow/scripts/step1.py -f {폴더} [-n N]
-python .claude/skills/rss-trend-idea-workflow/scripts/step2.py -f {폴더}
+python .claude/skills/rss-trend-idea-workflow/scripts/pipeline.py start {폴더 ... | all} [-n N]
 ```
 
-- 대상 폴더가 여러 개면 폴더별로 `step1 && step2`를 묶은 명령을 **백그라운드로 동시에** 실행해 시간을 줄인다. 같은 폴더의 step1과 step2는 반드시 순서대로 실행한다.
-- step2.py는 별도 인자 없이도 그 폴더의 최신 `trends_data_1차_*.json`을 고른다(파일명 기준).
-- step2.py 출력의 마지막 줄 `실행시간: YYYY-MM-DD_HHMMSS`를 그 폴더의 **RUN_ID**로 기록한다. RUN_ID는 폴더마다 다르다. 다른 폴더의 RUN_ID를 재사용하거나 직접 만들지 않는다.
-- 스크립트를 수정하거나 테스트용 프로그램을 따로 만들지 않는다.
-- step1의 총 항목 수가 0이면 그 폴더는 중단하고 보고한다. 피드 URL 오류나 네트워크 문제일 가능성이 높다.
-- step2의 `요약 성공: S/N`에서 S가 N의 절반 미만이어도 진행하되, 메인 파일에 "데이터 한계"로 적는다.
+- 인자가 비어 있으면 `10_idea-google-search`다. `-f 폴더명`(v1 형식)이면 폴더명만 넘긴다.
+- `-n`은 **피드별 목록 개수**다(본문을 여는 글 수가 아니다). 사용자가 줬을 때만 넘긴다.
+- 출력된 `작업 폴더`를 이후 명령에 쓴다. 처음 부를 에이전트도 함께 나온다.
 
-## 3. 보고서 작성 (폴더마다)
+## 2. 반복
 
-1. `references/idea-rules.md`와 두 템플릿을 읽는다. 여러 폴더를 처리할 때는 한 번만 읽으면 된다.
-2. `{폴더}/trends_data_2차_{RUN_ID}.json`을 Read로 읽는다. `수집상태 == "성공"`인 항목만 근거로 쓴다.
-3. 같은 폴더의 직전 `*_idea_Main_Summary.md`(이번 RUN_ID가 아닌 것 중 파일명이 가장 큰 것)를 읽고, 이전 아이디어 4개 이름을 확인한다.
-4. 아래 5개 파일을 Write로 `{폴더}/`에 생성한다. 각 파일 첫 줄은 `실행시간 : {RUN_ID}`이다.
-   - `{RUN_ID}_idea_Main_Summary.md` (templates/main-summary.md 구조)
-   - `{RUN_ID}_idea_Software_{이름}.md`
-   - `{RUN_ID}_idea_DataAI_{이름}.md`
-   - `{RUN_ID}_idea_ITServices_{이름}.md`
-   - `{RUN_ID}_idea_Media_{이름}.md` (상세 4개는 templates/idea-detail.md 구조)
-5. 같은 이름의 파일이 이미 있으면 덮어쓰지 말고 멈춘 뒤 사용자에게 알린다.
+`=== 끝`이 나올 때까지 아래 둘만 되풀이한다. **사이에 설명이나 안내 글을 쓰지 않는다.**
 
-핵심 규칙(자세한 내용은 idea-rules.md 참고):
-- 실현 가능성 점수는 **1~5 정수**로 매긴다. 반도체, 의료 인허가, 금융 라이선스, 하드웨어 양산처럼 진입 장벽이 큰 아이디어는 최대 3점이다. 4개가 모두 같은 점수면 다시 검토한다.
-- 근거 링크와 제목은 JSON 값을 그대로 쓰고, 요약에 없는 수치는 지어내지 않는다.
-- 4개 아이디어는 서로 다른 문제를 다루고, 직전 실행과 겹치면 `(후속)`을 표시한다.
+1. 출력된 `=== 부를 에이전트:`마다 Agent를 부른다.
+   - `subagent_type`은 출력된 이름, `prompt`는 그 아래 한 줄 **그대로**다. `description`은 괄호 안의 역할 이름이다.
+   - `run_in_background`는 `false`로 준다. `model`은 넘기지 않는다(넘기면 정의에 고정한 모델 대신 별칭이 쓰인다).
+   - 여러 개가 나오면 한 메시지에서 동시에 부른다.
+2. 모두 끝나면 결과를 검사하고 다음 할 일을 받는다.
 
-## 4. 검증
+   ```
+   python .claude/skills/rss-trend-idea-workflow/scripts/pipeline.py next -w {작업 폴더}
+   ```
 
-```
-python .claude/skills/rss-trend-idea-workflow/scripts/check_outputs.py -f {폴더} -r {RUN_ID}
-```
+통과 여부는 `next`의 검사 결과로만 판단한다. 재시도(역할마다 한 번), 실패한 폴더 빼기, 오류 바로잡기, 추천이 바뀌었을 때 문서 채우기도 `next`가 한다. 같은 에이전트를 직접 다시 부르거나 파일, 스크립트를 고치지 않는다.
 
-- `[FAIL]`이 있으면 해당 파일을 Edit로 고치고 PASS가 될 때까지 다시 실행한다.
-- `[WARN] JSON에 없는 링크`가 나오면 그 링크가 근거로 쓰였는지 확인한다. 근거라면 JSON 링크로 바꾸고, 경쟁사 사이트처럼 단순 참고 링크라면 그대로 둔다.
+**끊긴 실행 이어 가기**: `.rss-work/`에서 가장 새 작업 폴더를 찾아 `next -w {작업 폴더} --resume`으로 계속한다. 끝난 단계는 다시 하지 않는다.
 
-## 5. 최종 보고 (사용자에게)
+**에이전트나 모델을 쓸 수 없을 때**: 정의 파일이 있는데 목록에 없으면 몇 초 뒤 한 번 더 부른다. 그래도 안 되면 `general-purpose`에 정의 파일의 본문과 프롬프트를 함께 주고, `model`은 같은 계열의 별칭(`sonnet`, `opus`)으로 부른다. 이렇게 바꾼 역할과 이유는 최종 보고에 적는다.
 
-폴더별로 다음을 짧게 보고한다.
-- RUN_ID, 수집 건수와 요약 성공 건수 (예: `15건 중 14건 성공`)
-- 아이디어 4개: 영역, 이름, 점수(정수)
-- 생성 파일 5개의 경로 링크와 검증 결과(PASS, WARN 건수)
-- 건너뛴 폴더나 데이터 한계가 있으면 그 사유
+## 3. 최종 보고 (사용자에게)
+
+`=== 끝` 아래에 나온 값만 쓴다. 파일을 다시 읽지 않는다.
+
+- `all`이면 맨 앞에 종합 파일의 전체 경로와 검증 결과, 추천 아이디어(이름, 점수, 고른 이유 한 줄)를 적는다. 이어서 폴더 보고서에서 바로잡은 내용, 고치지 못했거나 확인이 필요한 내용을 적는다.
+- 폴더별로 한 줄씩: RUN_ID, 목록 / 선택 / 본문 성공 / 제외 건수, 아이디어 4개의 이름과 점수, Main Summary 경로, 검증 결과
+- 건너뛰거나 중단한 폴더, 두 번 실패한 검사와 그 이유
+- 역할별로 실제 쓴 모델과 effort. 위 표와 다르거나 `확인 불가`면 그대로 적는다.

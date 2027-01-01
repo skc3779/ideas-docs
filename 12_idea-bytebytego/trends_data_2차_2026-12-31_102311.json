@@ -1,0 +1,92 @@
+[
+  {
+    "source": "ByteByteGo",
+    "title": "How DoorDash Uses a Transformer to Decide Which Stores We See First",
+    "link": "https://blog.bytebytego.com/p/how-doordash-uses-a-transformer-to",
+    "발행일": "Wed, 30 Dec 2026 16:31:00 GMT",
+    "원문링크": "https://blog.bytebytego.com/p/how-doordash-uses-a-transformer-to",
+    "요약정보": "Google Antigravity is made for how you actually ship software now. Built with Google’s frontier Gemini models, it lets you direct autonomous agents to plan changes, write code, run terminal commands, and verify their work in a real browser. Review inspectable plans and diffs as you go, from weekend prototypes to production codebases. Get started today. Rate Limits and Terms apply. Try Google Antigravity Imagine that you open DoorDash at 9 AM on Saturday. Over the past four weeks, you have ordere...",
+    "수집상태": "성공"
+  },
+  {
+    "source": "ByteByteGo",
+    "title": "How Meta’s Andromeda Evaluates More Than a Billion Ads per Second",
+    "link": "https://blog.bytebytego.com/p/how-metas-andromeda-evaluates-more",
+    "발행일": "Mon, 28 Dec 2026 16:30:59 GMT",
+    "원문링크": "https://blog.bytebytego.com/p/how-metas-andromeda-evaluates-more",
+    "요약정보": "Google Antigravity is made for how you actually ship software now. Built with Google’s frontier Gemini models, it lets you direct autonomous agents to plan changes, write code, run terminal commands, and verify their work in a real browser. Review inspectable plans and diffs as you go, from weekend prototypes to production codebases. Get started today. Rate Limits and Terms apply. Try Google Antigravity Imagine you are scrolling through Instagram and come across an advertisement for a particular...",
+    "수집상태": "성공"
+  },
+  {
+    "source": "ByteByteGo",
+    "title": "The Different Database Shapes and Why They Exist",
+    "link": "https://blog.bytebytego.com/p/the-different-database-shapes-and",
+    "발행일": "Thu, 24 Dec 2026 16:30:54 GMT",
+    "원문링크": "https://blog.bytebytego.com/p/the-different-database-shapes-and",
+    "요약정보": "Let’s say you run a music app with 10 million playlists. When a listener opens a playlist, you need to show the songs in the order they chose. To serve this requirement, you could store each playlist as an ordered list of song IDs. Now imagine that a particular record label withdraws a song. You want to notify all the users whose playlist contains that song. You know the song ID, but how do you find the playlists? As things stand, you might have to open all 10 million lists. You could speed up t...",
+    "수집상태": "성공"
+  },
+  {
+    "source": "ByteByteGo",
+    "title": "How To Make A Stronger Model By Stitching Together Multiple Models",
+    "link": "https://blog.bytebytego.com/p/how-to-make-a-stronger-model-by-stitching",
+    "발행일": "Tue, 22 Dec 2026 16:30:46 GMT",
+    "원문링크": "https://blog.bytebytego.com/p/how-to-make-a-stronger-model-by-stitching",
+    "요약정보": "Google Antigravity is made for how you actually ship software now. Built with Google’s frontier Gemini models, it lets you direct autonomous agents to plan changes, write code, run terminal commands, and verify their work in a real browser. Review inspectable plans and diffs as you go, from weekend prototypes to production codebases. Get started today. Rate Limits and Terms apply. Try Google Antigravity Model merging is a process by which you can create a new model by combining the weights or la...",
+    "수집상태": "성공"
+  },
+  {
+    "source": "ByteByteGo",
+    "title": "EP237: Top AI Lab Model Families",
+    "link": "https://blog.bytebytego.com/p/ep237-top-ai-lab-model-families",
+    "발행일": "Sat, 19 Dec 2026 16:31:17 GMT",
+    "원문링크": "https://blog.bytebytego.com/p/ep237-top-ai-lab-model-families",
+    "요약정보": "Google Antigravity is made for how you actually ship software now. Built with Google’s frontier Gemini models, it lets you direct autonomous agents to plan changes, write code, run terminal commands, and verify their work in a real browser. Review inspectable plans and diffs as you go, from weekend prototypes to production codebases. Get started today. Rate Limits and Terms apply. Try Google Antigravity This week’s system design refresher: 12 Top Skills for Building AI Agents Top AI Lab Model Fa...",
+    "수집상태": "성공"
+  },
+  {
+    "source": "The Verge",
+    "title": "The EPA won’t pull the plug on its online archive just yet",
+    "link": "https://www.theverge.com/policy/1063798/epa-web-archive-delay",
+    "발행일": "2026-12-30T17:59:07-05:00",
+    "원문링크": "https://www.theverge.com/policy/1063798/epa-web-archive-delay",
+    "요약정보": "The EPA is delaying plans to take down 30 years of environmental records . After initially setting a December 31st deadline to shutter its searchable web archive , the Environmental Protection Agency (EPA) now says it’s going to keep the repository of tens of thousands of historical records alive for now. Dozens of health and environmental groups opposed plans to retire the archive , which scientists and advocates rely on to track down the EPA’s history of research and policies going back to the...",
+    "수집상태": "성공"
+  },
+  {
+    "source": "The Verge",
+    "title": "Trump signs ban on prediction market gambling involving war and death",
+    "link": "https://www.theverge.com/news/1063637/death-bets-prediction-market-law",
+    "발행일": "2026-12-30T13:25:25-05:00",
+    "원문링크": "https://www.theverge.com/news/1063637/death-bets-prediction-market-law",
+    "요약정보": "Federally regulated prediction markets can’t offer contracts that are ‘reasonably expected’ to hinge on someone’s death. On Tuesday night, the White House announced that the president has signed new legislation widening the bans on what contracts Commodity Futures Trading Commission (CFTC)-registered prediction markets like Kalshi and Polymarket can offer. The CFTC had the power to block wagers on activities determined to be against the public interest, but backers have said the Death Bets Act (...",
+    "수집상태": "성공"
+  },
+  {
+    "source": "The Verge",
+    "title": "Snapchat will add a 90-minute time limit for teens as part of child safety settlement",
+    "link": "https://www.theverge.com/tech/1063552/snapchat-child-safety-lawsuit-settlement",
+    "발행일": "2026-12-30T10:23:46-05:00",
+    "원문링크": "https://www.theverge.com/tech/1063552/snapchat-child-safety-lawsuit-settlement",
+    "요약정보": "Snapchat’s up-to-$500 million settlement also adds nighttime restrictions, algorithmic feed controls, and age verification for teens. Snapchat has agreed to implement a 90-minute daily time limit for teens, nighttime restrictions, and new controls over its algorithmic feed as part of the child safety settlement it reached with states across the US. In an announcement on Wednesday , Snapchat says it will pay $350 million to the 39 states and territories that are participating in the nationwide la...",
+    "수집상태": "성공"
+  },
+  {
+    "source": "The Verge",
+    "title": "Google’s Gemini AI code breach is being investigated by the FBI",
+    "link": "https://www.theverge.com/tech/1063534/google-gemini-hydrogen-carbon-ai-code-theft-fbi",
+    "발행일": "2026-12-30T09:28:47-05:00",
+    "원문링크": "https://www.theverge.com/tech/1063534/google-gemini-hydrogen-carbon-ai-code-theft-fbi",
+    "요약정보": "Hackers obtained copies of Gemini 4 Hydrogen and Carbon model codes, but the extent of what was stolen remains unclear.﻿ The FBI is reportedly investigating the cyberattack against Google that enabled hackers to steal code from two recently released Gemini AI models. Citing “a person familiar with the matter,” the Financial Times reports that Google is working with the agency to resolve the incident, though the extent of what was stolen from the Gemini 4 Hydrogen and Carbon models remains unconf...",
+    "수집상태": "성공"
+  },
+  {
+    "source": "The Verge",
+    "title": "SwitchBot’s new AI Art Frame made me rethink color E Ink",
+    "link": "https://www.theverge.com/tech/1056125/switchbot-e-ink-ai-art-frame-2-hands-on",
+    "발행일": "2026-12-30T09:00:00-05:00",
+    "원문링크": "https://www.theverge.com/tech/1056125/switchbot-e-ink-ai-art-frame-2-hands-on",
+    "요약정보": "The Frame 2 helped me appreciate the creative possibilities of color E Ink, even if I’m still not entirely sold. If you buy something from a link, The Verge may earn a commission. See our ethics statement. Ihave never been a big fan of color E Ink displays. I love artwork and photographs with rich, vibrant colors, and E Ink’s muted palette has never appealed to me. But after spending some time with SwitchBot’s second-generation Art Frame , I’m slowly coming around. Not only was I struck by how m...",
+    "수집상태": "성공"
+  }
+]

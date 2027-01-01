@@ -10,6 +10,8 @@
   [FAIL] 모든 파일 첫 줄이 `실행시간 : {실행시간}`
   [FAIL] 상세 파일마다 실현 가능성 점수(`N / 5`)가 있고 정수 1~5
   [FAIL] 상세 파일마다 2차 JSON에 실제로 존재하는 근거 링크가 1개 이상
+  [FAIL] 본문을 열지 않은 글(수집상태가 `제외`나 `보류`)의 링크나 제목을 씀
+  [FAIL] 판단 단계를 거친 데이터면 메인 파일에 목록/선택/본문 성공/제외 건수가 실제와 같게 있음
   [WARN] 2차 JSON에 없는 링크 인용 (환각 가능성) / 요약 실패 항목을 근거로 인용
 종료 코드: FAIL 이 있으면 1, 없으면 0
 """
@@ -26,8 +28,12 @@ import glob
 import json
 import os
 import re
+from collections import Counter
 
 CATEGORIES = ["Software", "DataAI", "ITServices", "Media"]
+CRITERIA = ["실제 불편", "크기", "수익", "끌림", "실현성"]    # 생활 유익성 기준
+SHORT_MARK = "> 짧은 문서:"      # 추천이 아닌 아이디어의 상세 파일에 있는 줄 (templates/idea-short.md)
+UNREAD = ("제외", "보류")     # 판단 단계에서 열지 않기로 한 글의 수집상태
 URL_RE = re.compile(r"https?://[^\s)\]>\"'|]+")
 SCORE_RE = re.compile(r"(?<![\d.])(\d+(?:\.\d+)?)\s*/\s*5(?:\.0)?(?![\d])")
 
@@ -41,6 +47,14 @@ def parse_args():
 
 def norm_url(u):
     return u.rstrip(".,;:/").replace("://www.", "://")
+
+
+def count_line(items):
+    """보고서에 적는 건수. 보류에서 더 연 글도 본문 성공이나 실패에 들어간다."""
+    state = Counter(it.get("수집상태") for it in items)
+    chosen = sum(it.get("판단") == "선택" for it in items)
+    return (f"목록 {len(items)}건 / 선택 {chosen}건 / 보류에서 더 연 글 {state['성공'] + state['실패'] - chosen}건 / "
+            f"본문 성공 {state['성공']}건 / 실패 {state['실패']}건 / 제외 {state['제외']}건 / 보류 {state['보류']}건")
 
 
 def main():
@@ -60,13 +74,19 @@ def main():
     if isinstance(items, dict):
         items = items.get("data", [])
 
-    ok_urls, failed_urls = set(), set()
+    ok_urls, failed_urls, unread_urls = set(), set(), set()
+    unread_titles = {it.get("title", "") for it in items if it.get("수집상태") in UNREAD}
+    unread_titles -= {it.get("title", "") for it in items if it.get("수집상태") not in UNREAD}
     for it in items:
+        if it.get("수집상태") in UNREAD:
+            unread_urls |= {norm_url(it[key]) for key in ("link", "원문링크") if it.get(key)}
+            continue
         failed = it.get("수집상태") == "실패" or str(it.get("요약정보", "")).startswith("실패")
         for key in ("link", "원문링크"):
             if it.get(key):
                 (failed_urls if failed else ok_urls).add(norm_url(it[key]))
     known_urls = ok_urls | failed_urls
+    unread_urls -= known_urls
 
     print(f"검증 대상: {args.folder} / 실행시간 {run_id}")
     print(f"근거 JSON: {os.path.basename(src_json)} (항목 {len(items)}개)\n")
@@ -97,17 +117,28 @@ def main():
 
         cited = {norm_url(u) for u in URL_RE.findall(text)}
         grounded = cited & known_urls
-        unknown = cited - known_urls
+        unknown = cited - known_urls - unread_urls
         if not grounded:
             fails.append(f"{name}: 2차 JSON에 있는 근거 링크가 하나도 없음")
         if unknown:
             warns.append(f"{name}: JSON에 없는 링크 {len(unknown)}개 → {sorted(unknown)[:3]}")
-        bad_evidence = cited & failed_urls
+        if cited & unread_urls:
+            fails.append(f"{name}: 본문을 열지 않은 글(제외·보류)을 인용 → {sorted(cited & unread_urls)[:3]}")
+        used = [t for t in unread_titles if len(t) >= 12 and t in text]
+        if used:
+            fails.append(f"{name}: 본문을 열지 않은 글(제외·보류)의 제목을 씀 → {used[:3]}")
+        if name == main_name and any("판단" in it for it in items) and count_line(items) not in text:
+            fails.append(f"{name}: 수집 건수가 실제와 다름 → `{count_line(items)}` 를 그대로 적어야 함")
+        body = text
+        if any("판단" in it for it in items):      # 6절 표에 `실패`로 적은 줄은 인용이 아니다
+            body = "\n".join(ln for ln in text.splitlines() if not ln.rstrip().endswith("| 실패 |"))
+        bad_evidence = {norm_url(u) for u in URL_RE.findall(body)} & failed_urls
         if bad_evidence:
             warns.append(f"{name}: 요약 실패 항목을 근거로 인용 → {sorted(bad_evidence)[:3]}")
 
         if name != main_name:
-            scores = SCORE_RE.findall(text)
+            # 기사에서 따온 `4.7/5` 같은 평점은 아이디어 점수가 아니다
+            scores = SCORE_RE.findall("\n".join(ln for ln in text.splitlines() if not ln.startswith("- **요약정보**")))
             if not scores:
                 fails.append(f"{name}: 실현 가능성 점수(`N / 5`) 표기 없음")
             for s in scores:
