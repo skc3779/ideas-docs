@@ -13,7 +13,7 @@
 [수집] 제목·RSS 요약 → [판단] 읽을 글 고르기 → [상세 수집] 선택한 글의 본문 요약 → [분석] 근거표 → [아이디어] 결정표 → [작성] 보고서
 ```
 
-Claude Code 스킬(v2)은 수집·분석·작성을 Sonnet 5.6이, 판단·아이디어·종합을 Opus 5.6이 맡습니다.
+Claude Code 스킬(v2)은 수집·분석·작성을 Sonnet 5.6이, 판단·아이디어·종합을 Opus 5.6이 맡습니다. `all`로 실행하면 종합 단계가 폴더별 보고서를 저장된 원문과 대조해, 틀린 사실을 폴더 보고서에서도 바로잡습니다.
 
 - **Google 트렌드 / 뉴스** (경제·과학·AI), **GeekNews**, **TechCrunch AI**, **ByteByteGo**, **The Verge**, **OpenAI Blog**, **a16z Blog**, **Stratechery**, 생활 정보(**혼삶레터**, **요양뉴스** 등) 등 다양한 피드 소스를 지원합니다.
 - 수집된 트렌드 데이터를 AI가 분석하여 **Software / Data & AI / IT Services / YouTube & Media** 4개 카테고리로 구분된 비즈니스 아이디어를 제안합니다.
@@ -31,7 +31,7 @@ Claude Code 스킬(v2)은 수집·분석·작성을 Sonnet 5.6이, 판단·아�
 │       └── rss-trend-idea-workflow/    # ★ Claude Code 스킬 (v2, 권장)
 │           ├── SKILL.md                # Claude 실행 지침
 │           ├── GUIDE.md                # 따라하기 가이드 (v2)
-│           ├── scripts/                # pipeline.py · step1.py · step2.py · check_outputs.py · total_summary.py
+│           ├── scripts/                # pipeline.py · corrections.py · step1.py · step2.py · check_outputs.py · total_summary.py
 │           ├── references/             # 아이디어 도출/점수 규칙
 │           └── templates/              # 보고서 템플릿
 │

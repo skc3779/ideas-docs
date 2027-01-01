@@ -107,8 +107,8 @@ def report(i, url, title):
             f'### 생활 유익성\n{grades}\n\n## 10. 참고 RSS FEED\n### {title}\n- **링크**: {url}\n')
 
 
-class Flow(unittest.TestCase):
-    """임시 작업 공간에서 처음부터 끝까지, 모델 자리에는 정해 둔 결과를 넣는다."""
+class Workspace(unittest.TestCase):
+    """임시 작업 공간. 모델 자리에는 정해 둔 결과를 넣는다."""
 
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()
@@ -163,6 +163,8 @@ class Flow(unittest.TestCase):
         line = check_outputs.count_line(pipeline.load(f'{F}/trends_data_2차_{RID}.json'))
         pipeline.write(f'{F}/{RID}_idea_Main_Summary.md', f'실행시간 : {RID}\n\n- {line}\n\n' + '\n'.join(rows))
 
+
+class Flow(Workspace):
     def test_whole_run_and_material_has_only_read_articles(self):
         self.to_decision()
         material = pipeline.ts.read(f'{self.work}/{F}/자료.md')
@@ -301,6 +303,175 @@ class Flow(unittest.TestCase):
         out += self.next()
         self.assertIn('rss-judge', out)
         self.assertIn('판단할 글 1건', out)
+
+
+class Corrections(Workspace):
+    """종합 단계가 찾은 오류를 폴더 보고서에 반영한다."""
+    SOURCE = '수도권에 5㎜ 안팎의 비나 1~7㎝의 눈이 내린다. 경기도는 비상 1단계를 가동했다.'
+    WRONG, RIGHT = '수도권에 1~7㎝의 눈이나 비가 온다', '수도권에 5㎜ 안팎의 비나 1~7㎝의 눈이 온다'
+
+    def setUp(self):
+        super().setUp()
+        conf = pipeline.load(f'{self.work}/run.json')
+        pipeline.dump(f'{self.work}/run.json', {**conf, 'all': True})
+        self.to_decision()
+        data = pipeline.load(f'{F}/trends_data_2차_{RID}.json')
+        data[0]['요약정보'] = self.SOURCE
+        pipeline.dump(f'{F}/trends_data_2차_{RID}.json', data)
+        quiet(pipeline.make_material, pipeline.Run(self.work), F)
+        d = decision()
+        d['아이디어'][0]['문제'] = self.WRONG + '.'
+        self.decide(d)
+        self.write_reports(d)
+        self.one, self.main = f'{F}/{RID}_idea_Software_One.md', f'{F}/{RID}_idea_Main_Summary.md'
+        self.add(self.one, f'- **문제 정의**: {self.WRONG}.\r\n- 비상 1단계를 가동했다.')
+        self.add(self.one, '- **수요 신호**: 강함')
+        self.add(self.main, f'- {self.WRONG}. {self.WRONG}.')
+        self.old = f'{F}/2027-01-01_100000_idea_Software_Old.md'
+        pipeline.write(self.old, self.WRONG)
+        self.before = self.reports()
+
+    def add(self, path, text):
+        pipeline.fix.write_raw(path, pipeline.fix.read_raw(path) + '\n' + text + '\n')
+
+    def reports(self):
+        return {n: pipeline.fix.read_raw(f'{F}/{n}') for n in sorted(os.listdir(F)) if n.endswith('.md')}
+
+    def fix(self, *edits, **extra):
+        return {'폴더': F, '내용': 'One: 눈과 비의 양을 합침', '근거글': '15-01', '원문': '5㎜ 안팎의 비나 1~7㎝의 눈',
+                '고침': [{'전': a, '후': b} for a, b in edits or [(self.WRONG, self.RIGHT)]], **extra}
+
+    def total(self, *fixes, asks=(), scores=(3, 3, 2, 3), plan=True):
+        """종합 담당 대신 종합 파일과 수정표를 쓴다."""
+        conf = pipeline.load(f'{self.work}/run.json')
+        path = conf['종합파일'] = '99_idea-total-summary/2027-01-02_110000_idea_Total_Summary.md'     # RUN_ID보다 늦은 시각
+        pipeline.dump(f'{self.work}/run.json', conf)
+        ideas = decision()['아이디어']
+        n = pipeline.load(f'{F}/trends_data_2차_{RID}.json')
+        rows = [f'| {i["이름"]} | {i["한줄설명"]} | `{F}` | {i["카테고리"]} | **{s} / 5** | '
+                f'[상세 보고서](../{F}/{RID}_idea_{i["카테고리"]}_{i["이름"]}.md) | [a](https://a.com/news/1) |'
+                for i, s in zip(ideas, scores)]
+        pipeline.write(path, '\n'.join([
+            f'실행시간 : {os.path.basename(path)[:17]}', '', '## 1. 실행 개요', '',
+            '| 폴더 | RUN_ID | 수집 | 선택 | 요약 성공 | 제외 | 검증 결과 | Main Summary |', '|---|---|---|---|---|---|---|---|',
+            f'| `{F}` | `{RID}` | {len(n)} | 2 | 1 | 1 | PASS (WARN 0) | [Main Summary](../{F}/{RID}_idea_Main_Summary.md) |', '',
+            '## 2. 먼저 볼 만한 아이디어', '', '추천 없음. 뛰어난 것이 없다.', '', '## 3. 나머지 아이디어', '',
+            '| 아이디어 | 한 줄 설명 | 폴더 | 카테고리 | 점수 | 상세 보고서 | 대표 근거 기사 |', '|---|---|---|---|---|---|---|', *rows, '',
+            '## 4. 폴더끼리 겹치는 아이디어와 불편', '- 없음', '', '## 5. 참고할 점', '- **데이터 한계**: 없음', '',
+            '### 바로잡은 내용', '', '{비움}', '', '### 확인 필요', '', '{비움}', '']))
+        if plan:
+            pipeline.dump(f'{self.work}/수정표.json', {'고칠것': list(fixes), '확인필요': list(asks)})
+        return path
+
+    def test_fixes_every_place_of_this_run_only(self):
+        self.assertIn('수정표.json', self.next())
+        path = self.total(self.fix())
+        out = self.next()
+        self.assertIn('=== 끝', out)
+        self.assertIn('바로잡은 오류 1건', out)
+        after = self.reports()
+        for name, text in self.before.items():      # 맞는 문장과 줄바꿈 방식, 지난 보고서는 그대로다
+            want = text if name == os.path.basename(self.old) else text.replace(self.WRONG, self.RIGHT)
+            self.assertEqual(after[name], want)
+        self.assertIn(self.RIGHT, pipeline.ts.read(f'{self.work}/{F}/결정표.json'))
+        log = pipeline.ts.read(path).split('### 바로잡은 내용')[1]
+        for want in (self.WRONG, self.RIGHT, 'Software_One.md` 1곳', 'Main_Summary.md` 2곳', '(https://a.com/news/1)', '### 확인 필요\n\n- 없음'):
+            self.assertIn(want, log)
+        self.assertNotIn('비움', log)
+
+    def test_resume_does_not_apply_twice(self):
+        # 고친 말 안에 틀린 말이 들어 있으면 두 번 적용할 때 글이 망가진다
+        self.add(self.main, '- 다른 도는 비상 1단계를 가동했다.')
+        self.before = self.reports()
+        self.next()
+        path = self.total(self.fix(('다른 도는 비상 1단계를', '경기도는 비상 1단계를'), (self.WRONG, self.WRONG + '. ' + self.RIGHT)))
+        self.next()
+        once, log = self.reports(), pipeline.ts.read(path)
+        self.assertEqual(once[os.path.basename(self.one)].count(self.WRONG), 1)
+        conf = pipeline.load(f'{self.work}/run.json')
+        conf.pop('종합통과')        # 통과를 적기 전에 끊긴 경우
+        pipeline.dump(f'{self.work}/run.json', conf)
+        pipeline.write(self.one, self.before[os.path.basename(self.one)])      # 일부만 고치고 끊긴 경우
+        self.next('--resume')
+        self.assertEqual(self.reports(), once)
+        self.assertEqual(pipeline.ts.read(path), log)
+        self.next('--resume')
+        self.assertEqual(self.reports(), once)
+
+    def test_unconfirmed_fix_is_refused_and_logged(self):
+        bad = [self.fix(원문='눈 9㎝가 내린다'), self.fix(근거글='15-02'), self.fix((self.WRONG, '수도권에 9㎝의 눈이 온다')),
+               self.fix(('비상 1단계를 가동했다', '비상 단계를 가동했다')), self.fix(('비가 온다', '눈이 온다')),
+               self.fix(('보고서에 없는 문장이다', '바꾼 문장이다')), self.fix((self.WRONG, '[a](https://a.com/news/4) 수도권'))]
+        bad.append({**self.fix(), '폴더': '11_other'})
+        self.next()
+        self.total(*bad, asks=[{'폴더': F, '문장': '겨울에 몇 차례다', '이유': '근거 글(15-01)에 없음'}])
+        out = self.next()
+        self.assertIn('재시도', out)
+        self.assertEqual(self.reports(), self.before)
+        path = self.total(*bad, asks=[{'폴더': F, '문장': '겨울에 몇 차례다', '이유': '근거 글(15-01)에 없음'}])
+        self.assertIn('고치지 못한 오류 8건, 확인 필요 1건', self.next())
+        self.assertEqual(self.reports(), self.before)
+        log = pipeline.ts.read(path).split('### 바로잡은 내용')[1]
+        self.assertIn('"겨울에 몇 차례다" — 근거 글에 없음', log)
+        self.assertEqual(log.count('고치지 못해'), 8)
+
+    def test_fix_that_breaks_check_is_rolled_back_alone(self):
+        self.next()
+        broken = self.fix((f'# One: One 설명\n\n## 9. 실현 가능성 점수: **3 / 5**', '# One: One 설명'))
+        for _ in range(2):
+            self.total(self.fix(), broken)
+            out = self.next()
+        self.assertIn('바로잡은 오류 1건, 고치지 못한 오류 1건', out)
+        text = pipeline.fix.read_raw(self.one)
+        self.assertIn(self.RIGHT, text)
+        self.assertIn('**3 / 5**', text)
+
+    def test_score_changes_in_all_places(self):
+        change = {'아이디어': 'One', '점수': 2, '기준': {'수익': {'판정': '미충족', '이유': '낼 사람이 없다'}}, '점수근거': {'수요 신호': '약함'}}
+        self.next()
+        path = self.total(self.fix(점수변경=change), scores=(2, 3, 2, 3))
+        self.assertIn('=== 끝', self.next())
+        text = pipeline.ts.read(self.one)
+        for want in ('점수: **2 / 5**', '- **3. 수익**: `미충족` — 낼 사람이 없다', '- **수요 신호**: 약함'):
+            self.assertIn(want, text)
+        self.assertIn('| One | x | **2 / 5**', pipeline.ts.read(self.main))
+        self.assertIn('| Two | x | **3 / 5**', pipeline.ts.read(self.main))
+        self.assertIn('점수: One 3점 → 2점', pipeline.ts.read(path))
+
+    def test_score_cannot_rise_or_break_cap(self):
+        self.next()
+        up = self.fix(점수변경={'아이디어': 'One', '점수': 4})
+        over = self.fix(점수변경={'아이디어': 'One', '점수': 3, '기준': {'수익': {'판정': '미충족', '이유': 'x'}}})
+        for c, want in ((up, '올릴 수는 없음'), (over, '상한은 2점')):
+            self.total(c)
+            self.assertIn(want, self.next('--resume'))
+            self.assertEqual(self.reports(), self.before)
+
+    def test_total_failing_twice_restores_reports(self):
+        self.next()
+        for _ in range(2):
+            path = self.total(self.fix(), scores=(1, 3, 2, 3))
+            out = self.next()
+        self.assertIn('고치기 전으로 되돌린다', out)
+        self.assertEqual(self.reports(), self.before)
+        self.assertNotIn(self.RIGHT, pipeline.ts.read(f'{self.work}/{F}/결정표.json'))
+        self.assertIn('되돌림', pipeline.ts.read(path))
+
+    def test_missing_or_odd_plan_is_asked_again_then_noted(self):
+        self.next()
+        self.total(plan=False)
+        self.assertIn('수정표.json이 없음', self.next())
+        pipeline.write(f'{self.work}/수정표.json', '{"고칠것": ["x"], "확인필요": []}')
+        path = self.total(plan=False)
+        self.assertIn('=== 끝', self.next())
+        self.assertIn('아무것도 고치지 않았다', pipeline.ts.read(path))
+
+    def test_nothing_to_fix(self):
+        self.next()
+        path = self.total()
+        self.assertIn('바로잡은 오류 0건', self.next())
+        self.assertEqual(self.reports(), self.before)
+        self.assertIn('### 바로잡은 내용\n\n- 없음\n\n### 확인 필요\n\n- 없음', pipeline.ts.read(path))
 
 
 if __name__ == '__main__':

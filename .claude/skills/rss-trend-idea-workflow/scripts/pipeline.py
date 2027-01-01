@@ -25,6 +25,7 @@ from datetime import datetime
 from io import StringIO
 from urllib.parse import urlparse
 
+import corrections as fix
 import total_summary as ts  # 출력 UTF-8 설정도 함께 적용된다
 from check_outputs import CATEGORIES, CRITERIA, count_line, norm_url
 
@@ -576,14 +577,30 @@ def total_pairs(run):
 
 
 def total_step(run):
+    """종합 담당을 부르고, 그가 적은 수정표를 폴더 보고서에 반영한 뒤 종합 파일을 검사한다."""
     pairs = total_pairs(run)
     if not pairs or run.conf.get("종합통과"):
         return False
-    path = run.conf.get("종합파일", "")
+    path, plan = run.conf.get("종합파일", ""), slash(run.work, "수정표.json")
+    for f in pairs:         # 아무것도 고치기 전에 사본부터 만든다
+        keep_originals(run, f)
     if path and os.path.isfile(path):
-        ok, out = call(ts.check, os.path.abspath(path), os.getcwd(), load_runs(pairs))
+        last = run.conf["시도"].get("종합/전체", 0) >= MAX_TRIES
+        fixes, asks, errs = fix.load_plan(plan)
+        if errs and last:
+            asks = [{"폴더": "전체", "문장": "보고서 대조 결과", "이유": f"읽지 못해 아무것도 고치지 않았다({errs[0]})"}]
+        done, failed, out = apply_fixes(run, pairs, path, fixes, asks)
+        errs += [f"수정표 `{c['내용']}`: {why}" for c, why in failed]
+        fails = [ln[7:] for ln in out.splitlines() if ln.startswith("[FAIL]")]
+        if last and fails and done:
+            print("[WARN] 종합 검사를 통과하지 못해 폴더 보고서를 고치기 전으로 되돌린다.")
+            why = "종합 검사를 통과하지 못해 되돌림: " + "; ".join(fails[:2])
+            done, failed, out = apply_fixes(run, pairs, path, [], asks, failed + [(c, why) for c, _ in done])
+            fails = [ln[7:] for ln in out.splitlines() if ln.startswith("[FAIL]")]
         print(out)
-        if record(run, "종합", "전체", [ln[7:] for ln in out.splitlines() if ln.startswith("[FAIL]")]) and ok:
+        run.conf["바로잡음"] = {"고침": len(done), "못고침": len(failed), "확인필요": len(asks)}
+        record(run, "종합", "전체", fails + errs)
+        if not fails and (last or not errs):
             run.conf["종합통과"] = True
             return False
     else:
@@ -595,13 +612,45 @@ def total_step(run):
         warned = [f"- {f}: {w}" for f, ws in run.conf.get("보고서통과", {}).items() for w in ws]
         out += "\n\n## 결정표 대조에서 나온 경고\n" + ("\n".join(warned) or "- 없음") + "\n"
         write(slash(run.work, "종합자료.md"), out)
-    lines = [f"- {f}: 결정표 {run.work}/{f}/결정표.json, 자료 {run.work}/{f}/자료.md, 보고서 {f}/{rid}_idea_*.md"
+    lines = [f"- {f}: 자료 {run.work}/{f}/자료.md, 결정표 {run.work}/{f}/결정표.json, 보고서 {f}/{rid}_idea_*.md"
              for f, rid in pairs.items()]
-    if not launch(run, "종합", "전체", f"결과: {path}\n옮길 값: {run.work}/종합자료.md\n템플릿: {SKILL}/templates/total-summary.md\n"
-                                     f"추천 규칙: {SKILL}/references/idea-rules.md 의 8절\n폴더:\n" + "\n".join(lines)):
+    if not launch(run, "종합", "전체", f"결과: {path}\n수정표: {plan}\n옮길 값: {run.work}/종합자료.md\n"
+                                     f"템플릿: {SKILL}/templates/total-summary.md\n"
+                                     f"규칙: {SKILL}/references/idea-rules.md (추천은 8절, 점수를 다시 맞출 때는 3절 생활 유익성 기준과 5절)\n"
+                                     "폴더:\n" + "\n".join(lines)):
         print("[WARN] 종합 파일이 두 번 검사에서 걸렸다. 위 FAIL을 보고한다.")
         return False
     return True
+
+
+def keep_originals(run, folder):
+    return fix.originals(run.path(folder, fix.KEEP), folder, run.run_id(folder), run.path(folder, "결정표.json"))
+
+
+def apply_fixes(run, pairs, path, fixes, asks, failed=()):
+    """수정표를 폴더 보고서에 반영하고 종합 파일에 기록한 뒤 검사한다. (고친 것, 못 고친 것, 검사 출력)
+    늘 고치기 전 사본에서 시작하므로 여러 번 불러도 결과가 같다."""
+    failed = list(failed) + [(c, "이번 종합에 들어간 폴더가 아님") for c in fixes if c["폴더"] not in pairs]
+    done = []
+    for f in pairs:
+        before = keep_originals(run, f)
+        decision = run.path(f, "결정표.json")
+        scores = {i["이름"]: i["점수"] for i in json.loads(before[decision])["아이디어"]}
+        ok, bad = fix.apply_folder(
+            [c for c in fixes if c["폴더"] == f], before, decision, ts.read(run.path(f, "자료.md")),
+            lambda: check_decision(run, f) + check_report(run, f)[0])
+        for c, _ in ok:
+            if c.get("점수변경"):
+                c["점수변경"]["전점수"] = scores[c["점수변경"]["아이디어"]]
+        done += ok
+        failed += bad
+
+    def link_of(c):
+        it = run.ok_items(c["폴더"])[c["근거글"]]
+        return f"[{ts.cell(it['title'])}]({ts.item_url(it)})"
+    fix.put_log(path, fix.log_lines(done, failed, asks, link_of))
+    _, out = call(ts.check, os.path.abspath(path), os.getcwd(), load_runs(pairs))
+    return done, failed, out
 
 
 def load_runs(pairs):
@@ -630,6 +679,9 @@ def summary(run):
         print(f"- {f}: 건너뜀 ({why})")
     if run.conf["all"]:
         print(f"- 종합 파일: {run.conf.get('종합파일') or '만들지 않음'} ({'PASS' if run.conf.get('종합통과') else 'FAIL'})")
+        if n := run.conf.get("바로잡음"):
+            print(f"- 폴더 보고서에서 바로잡은 오류 {n['고침']}건, 고치지 못한 오류 {n['못고침']}건, 확인 필요 {n['확인필요']}건 "
+                  "(종합 파일의 참고할 점 끝에 있음)")
 
 
 # ---------------------------------------------------------------- 실제 쓴 모델
