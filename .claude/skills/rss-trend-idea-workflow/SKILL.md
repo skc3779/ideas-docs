@@ -1,6 +1,6 @@
 ---
 name: rss-trend-idea-workflow
-description: 지정 폴더의 rss-feeds.json에 정의된 RSS 피드에서 글 목록을 모으고, 읽을 글만 골라 본문을 요약한 뒤, 그 근거로 Software / Data&AI / IT Services / Media 4개 분야 사업 아이디어 보고서(Main Summary 1개 + 상세 4개 마크다운)를 생성·검증한다. 단계마다 정해진 Claude 모델의 하위 에이전트가 맡는다. `all`로 실행하면 마지막에 모든 폴더 결과를 종합 파일 하나로 묶는다. "/rss-trend-idea-workflow 10_idea-google-search", "오늘 트렌드로 아이디어 뽑아줘", "RSS 수집해서 아이디어 정리", "전체 폴더 아이디어 갱신" 같은 요청에 사용한다.
+description: 지정 폴더의 rss-feeds.json에 정의된 RSS 피드에서 글 목록을 모으고, 읽을 글만 골라 본문을 요약한 뒤, 그 근거로 Software / Data&AI / IT Services / Media 4개 분야 사업 아이디어 보고서(Main Summary 1개 + 아이디어마다 1개, 보통 4개)를 생성·검증한다. 단계마다 정해진 Claude 모델의 하위 에이전트가 맡는다. `all`로 실행하면 마지막에 모든 폴더 결과를 종합 파일 하나로 묶는다. "/rss-trend-idea-workflow 10_idea-google-search", "오늘 트렌드로 아이디어 뽑아줘", "RSS 수집해서 아이디어 정리", "전체 폴더 아이디어 갱신" 같은 요청에 사용한다.
 argument-hint: "[폴더명 ... | all] [-n 피드별목록개수]"
 allowed-tools: Bash(python .claude/skills/rss-trend-idea-workflow/scripts/*), PowerShell(python .claude/skills/rss-trend-idea-workflow/scripts/*), Agent, Read, Write, Edit, Glob, Grep
 ---
@@ -15,7 +15,7 @@ allowed-tools: Bash(python .claude/skills/rss-trend-idea-workflow/scripts/*), Po
 | 2 판단 | `rss-judge` | Opus 5.6, medium | 본문을 읽을 글을 선택, 보류, 제외로 나눈다 |
 | 3 상세 수집 | `rss-collect` | Sonnet 5.6, low | 선택된 글만 본문을 읽고 요약한다 |
 | 4 분석 | `rss-analyze` | Sonnet 5.6, medium | 폴더별 근거표. 한 번에 폴더 3개까지 맡는다 |
-| 5 아이디어 | `rss-idea` | Opus 5.6, high | 폴더별 아이디어 4개의 판정과 점수. 먼저 볼 만한 것(여러 폴더는 3개, 폴더 하나는 1개)만 자세한 계획 |
+| 5 아이디어 | `rss-idea` | Opus 5.6, high | 폴더별 아이디어 4개(쓸 수 있는 글이 1건뿐이면 1~2개)의 판정과 점수. 먼저 볼 만한 것(여러 폴더는 3개, 폴더 하나는 1개)만 자세한 계획 |
 | 6 보고서 | `rss-write` | Sonnet 5.6, medium | 먼저 볼 만한 아이디어의 상세 문서. 나머지 문서와 메인은 스크립트가 채운다 |
 | 7 종합 | `rss-total` | Opus 5.6, medium | `all`일 때만. 원문과 대조해 틀린 사실을 수정표에 적고 추천 이유를 쓴다 |
 
@@ -58,6 +58,6 @@ python .claude/skills/rss-trend-idea-workflow/scripts/pipeline.py start {폴더 
 `=== 끝` 아래에 나온 값만 쓴다. 파일을 다시 읽지 않는다.
 
 - `all`이면 맨 앞에 종합 파일의 전체 경로와 검증 결과, 추천 아이디어(이름, 점수, 고른 이유 한 줄)를 적는다. 이어서 폴더 보고서에서 바로잡은 내용, 고치지 못했거나 확인이 필요한 내용을 적는다.
-- 폴더별로 한 줄씩: RUN_ID, 목록 / 선택 / 본문 성공 / 제외 건수, 아이디어 4개의 이름과 점수, Main Summary 경로, 검증 결과
+- 폴더별로 한 줄씩: RUN_ID, 목록 / 선택 / 본문 성공 / 제외 건수, 아이디어의 이름과 점수(4개보다 적으면 비운 카테고리와 이유), Main Summary 경로, 검증 결과
 - 건너뛰거나 중단한 폴더, 두 번 실패한 검사와 그 이유
 - 역할별로 실제 쓴 모델과 effort. 위 표와 다르거나 `확인 불가`면 그대로 적는다.
