@@ -32,6 +32,7 @@ from collections import Counter
 
 CATEGORIES = ["Software", "DataAI", "ITServices", "Media"]
 CRITERIA = ["실제 불편", "크기", "수익", "끌림", "실현성"]    # 생활 유익성 기준
+SHORT_MARK = "> 짧은 문서:"      # 추천이 아닌 아이디어의 상세 파일에 있는 줄 (templates/idea-short.md)
 UNREAD = ("제외", "보류")     # 판단 단계에서 열지 않기로 한 글의 수집상태
 URL_RE = re.compile(r"https?://[^\s)\]>\"'|]+")
 SCORE_RE = re.compile(r"(?<![\d.])(\d+(?:\.\d+)?)\s*/\s*5(?:\.0)?(?![\d])")
@@ -136,7 +137,8 @@ def main():
             warns.append(f"{name}: 요약 실패 항목을 근거로 인용 → {sorted(bad_evidence)[:3]}")
 
         if name != main_name:
-            scores = SCORE_RE.findall(text)
+            # 기사에서 따온 `4.7/5` 같은 평점은 아이디어 점수가 아니다
+            scores = SCORE_RE.findall("\n".join(ln for ln in text.splitlines() if not ln.startswith("- **요약정보**")))
             if not scores:
                 fails.append(f"{name}: 실현 가능성 점수(`N / 5`) 표기 없음")
             for s in scores:

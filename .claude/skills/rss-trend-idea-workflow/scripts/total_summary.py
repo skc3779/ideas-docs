@@ -1,9 +1,6 @@
-"""`all` 실행의 종합 파일(99_idea-total-summary) 자료 뽑기와 검증기.
+"""`all` 실행의 종합 파일(99_idea-total-summary) 검증기. 파일은 pipeline.py가 reports.py로 만든다.
 
 사용 예 (워크스페이스 루트에서):
-    # 자료 뽑기: 파일은 만들지 않고, 새 파일 이름과 표에 넣을 값을 출력한다
-    python .claude/skills/rss-trend-idea-workflow/scripts/total_summary.py --prep -r 폴더=RUN_ID 폴더=RUN_ID ...
-    # 검증
     python .claude/skills/rss-trend-idea-workflow/scripts/total_summary.py --check 99_idea-total-summary/{시각}_idea_Total_Summary.md -r 폴더=RUN_ID ...
 
 -r 에는 이번 실행에서 보고서까지 만든 폴더를 모두 적는다. 스크립트가 최신 파일을 대신 고르지 않는다.
@@ -14,6 +11,8 @@
   [FAIL] 대상 폴더의 아이디어가 추천과 나머지 표를 합쳐 정확히 한 번씩 있음
   [FAIL] 점수·한 줄 설명·폴더·카테고리가 상세 보고서와 같음
   [FAIL] 추천이 점수가 높은 것부터이고, check_outputs.py가 FAIL인 폴더의 아이디어가 추천에 없음
+         (사실을 확인하지 못해 `추천에서 뺐다`고 적은 아이디어는 점수가 높아도 나머지 표에 둔다)
+  [FAIL] `짧은 문서`라고 적은 것과 실제 상세 보고서가 같음
   [FAIL] 상대 링크의 파일이 실제로 있음 (GitHub처럼 대소문자까지 확인)
   [FAIL] 근거 링크가 그 폴더의 2차 JSON에 성공 항목으로 있고, 상세 보고서에도 있음
   [WARN] rss-feeds.json이 있는 폴더가 종합 파일에 언급되지 않음 / 다른 절에 성공 항목이 아닌 링크가 있음
@@ -31,12 +30,13 @@ from datetime import datetime
 from urllib.parse import unquote
 
 import check_outputs  # 출력 UTF-8 설정도 함께 적용된다
-from check_outputs import CATEGORIES, SCORE_RE
+from check_outputs import CATEGORIES, SCORE_RE, SHORT_MARK
 
 TOTAL_DIR = "99_idea-total-summary"
 NAME_RE = re.compile(r"^(\d{4}-\d{2}-\d{2}_\d{6})_idea_Total_Summary\.md$")
 # 주소 안에 괄호가 한 겹 있는 경우까지 읽는다
 LINK_RE = re.compile(r"\]\(\s*<?((?:[^()\s<>]|\([^()\s]*\))+)>?\s*\)")
+HELD_RE = re.compile(r"(?m)^- \*\*`([^`]+)`\*\*: .*아이디어 `([^`]+)`를 추천에서 뺐다")
 NO_SCORE = "확인 불가"
 
 
@@ -138,39 +138,14 @@ def score_num(s):
     return -1.0 if s == NO_SCORE else float(s)
 
 
-def prep(root, runs):
-    now = datetime.now().strftime("%Y-%m-%d_%H%M%S")
-    print(f"새 파일: {TOTAL_DIR}/{now}_idea_Total_Summary.md")
-    print(f"첫 줄: 실행시간 : {now}\n")
-    print("## 실행 개요 표")
-    for r in runs:
-        chosen, dropped = picked(r["items"]) or ("-", "-")
-        print(f"| `{r['folder']}` | `{r['run_id']}` | {len(r['items'])} | {chosen} | {r['ok']} | {dropped} | "
-              f"{r['status']} (WARN {r['warn']}) | [Main Summary]({r['main']}) |")
-    print("\n## 참고할 점에 쓸 값")
-    for r in runs:
-        base = os.path.join(root, r["folder"])
-        with_run = sorted(glob.glob(os.path.join(glob.escape(base), "trends_data_2차_*.json")))
-        prev = [p for p in with_run if os.path.basename(p) < f"trends_data_2차_{r['run_id']}.json"]
-        if prev:
-            old = {item_url(it) for it in load_items(prev[-1])}
-            same = sum(it["판단이유"] == "직전 실행과 같은 글" for it in r["items"]) if picked(r["items"]) else \
-                sum(item_url(it) in old for it in r["items"])
-            prev_text = f"직전 실행({os.path.basename(prev[-1])[len('trends_data_2차_'):-5]})과 같은 기사 {same}건"
-        else:
-            prev_text = "직전 실행 없음"
-        feeds = json.loads(read(os.path.join(base, "rss-feeds.json")))
-        seen = {it.get("source") for it in r["items"]}
-        zero = [name for name in feeds if name not in seen]
-        print(f"- {r['folder']}: {prev_text}, 수집 0건 피드: {', '.join(zero) or '없음'}")
-        for ln in r["log"]:
-            print(f"    {ln}")
-    print("\n## 아이디어 표 (점수순. 추천으로 옮긴 것은 나머지 표에서 뺀다)")
-    ideas = [(link, i, r) for r in runs for link, i in r["ideas"].items()]
-    for link, i, r in sorted(ideas, key=lambda x: -score_num(x[1]["score"])):
-        url = i["urls"][0] if i["urls"] else ""
-        print(f"| {i['name']} | {cell(i['desc'])} | `{i['folder']}` | {i['cat']} | {score_text(i['score'])} | "
-              f"[상세 보고서]({link}) | [{cell(r['titles'].get(url, ''))}]({cell(url)}) |")
+def same_as_before(root, run):
+    """직전 실행과 같은 기사 수와 목록이 0건인 피드. (문장, [피드])"""
+    base = os.path.join(root, run["folder"])
+    prev = [p for p in sorted(glob.glob(os.path.join(glob.escape(base), "trends_data_2차_*.json")))
+            if os.path.basename(p) < f"trends_data_2차_{run['run_id']}.json"]
+    same = sum(it.get("판단이유") == "직전 실행과 같은 글" for it in run["items"])
+    seen = {it.get("source") for it in run["items"]}
+    return f"{same}건" if prev else "직전 실행 없음", [n for n in json.loads(read(os.path.join(base, "rss-feeds.json"))) if n not in seen]
 
 
 def sections(text):
@@ -278,6 +253,7 @@ def check(path, root, runs):
 
     ideas = {link: i for r in runs for link, i in r["ideas"].items()}
     count = dict.fromkeys(ideas, 0)
+    held = set(HELD_RE.findall(text))      # 사실을 확인하지 못해 추천에서 뺀 (폴더, 이름)
     pick_scores, rest_scores = [], []
     for e in entries:
         links = LINK_RE.findall(e["text"])
@@ -298,7 +274,11 @@ def check(path, root, runs):
             fails.append(f"{i['name']}: 폴더 / 카테고리가 다름 ({e['where']!r})")
         if e["pick"] and r["status"] == "FAIL":
             fails.append(f"{i['name']}: 검증 FAIL인 폴더({i['folder']})의 아이디어는 추천할 수 없음")
-        if r["status"] == "PASS":
+        if ("짧은 문서" in e["text"]) != (SHORT_MARK in i["text"]):
+            fails.append(f"{i['name']}: 짧은 문서인지 자세한 문서인지가 실제 상세 보고서와 다름")
+        if e["pick"] and (i["folder"], i["name"]) in held:
+            fails.append(f"{i['name']}: 추천에서 뺐다고 적은 아이디어를 추천함")
+        if r["status"] == "PASS" and (i["folder"], i["name"]) not in held:
             (pick_scores if e["pick"] else rest_scores).append(score_num(i["score"]))
         urls = [u for u in links if u.startswith("http")]
         if not urls and i["urls"]:
@@ -343,17 +323,15 @@ def check(path, root, runs):
 
 
 def main():
-    p = argparse.ArgumentParser(description="종합 파일 자료 뽑기와 검증")
-    mode = p.add_mutually_exclusive_group(required=True)
-    mode.add_argument("--prep", action="store_true", help="종합 파일에 넣을 값 출력 (파일은 만들지 않음)")
-    mode.add_argument("--check", metavar="파일", help="검증할 종합 파일")
+    p = argparse.ArgumentParser(description="종합 파일 검증")
+    p.add_argument("--check", metavar="파일", required=True, help="검증할 종합 파일")
     p.add_argument("-r", "--runs", nargs="+", required=True, metavar="폴더=RUN_ID", help="이번 실행의 폴더별 RUN_ID")
     args = p.parse_args()
 
-    if args.check and not os.path.isfile(args.check):
+    if not os.path.isfile(args.check):
         sys.exit(f"[FAIL] 종합 파일이 없습니다: {args.check}")
-    path = os.path.abspath(args.check) if args.check else ""
-    root = os.path.dirname(os.path.dirname(path)) if path else os.getcwd()
+    path = os.path.abspath(args.check)
+    root = os.path.dirname(os.path.dirname(path))
     pairs = {}
     for arg in args.runs:
         folder, sep, run_id = arg.partition("=")
@@ -363,11 +341,7 @@ def main():
         if folder in pairs:
             sys.exit(f"[FAIL] 같은 폴더를 두 번 적었습니다: {folder}")
         pairs[folder] = run_id
-    runs = [load_run(root, folder, run_id) for folder, run_id in pairs.items()]
-    if args.prep:
-        prep(root, runs)
-    else:
-        check(path, root, runs)
+    check(path, root, [load_run(root, folder, run_id) for folder, run_id in pairs.items()])
 
 
 if __name__ == "__main__":

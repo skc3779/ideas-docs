@@ -3,10 +3,10 @@
 실행: python -m unittest discover -s .claude/skills/rss-trend-idea-workflow/tests
 """
 import contextlib
-import copy
 import io
 import json
 import os
+import re
 import sys
 import tempfile
 import unittest
@@ -15,6 +15,7 @@ from unittest import mock
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'scripts'))
 import check_outputs  # noqa: E402
 import pipeline  # noqa: E402
+import reports  # noqa: E402
 import step1  # noqa: E402
 import step2  # noqa: E402
 
@@ -87,118 +88,241 @@ class Step2(unittest.TestCase):
         self.assertEqual(items[8]['수집상태'], '보류')
 
 
-def decision():
+NAMES = ('One', 'Two', 'Three', 'Four')
+
+
+def decision(scores=(3, 2, 2, 3), prefix=''):
+    """One이 추천 1순위(점수가 같은 Four보다 카테고리가 앞)."""
     def idea(cat, name, score):
         return {
-            '카테고리': cat, '이름': name, '한줄설명': f'{name} 설명', '세부카테고리': '생활', '직전관계': '신규', '문제': '문제',
-            '누가언제얼마나': '매일', '지금해결법': '없음(추정)', '핵심기능': [{'기능': 'a', '설명': 'b', '차별점': 'c'}],
-            'MVP': {'만들것': 'a', '만들지않을것': 'b', '기술': 'c'}, '확장': 'x', '수익모델': '월 이용료(가설)', '첫고객': 'x',
-            '위험': [{'위험': 'a', '영향': 'b', '대응': 'c'}],
-            '기준': {c: {'판정': '충족', '이유': 'x'} for c in check_outputs.CRITERIA} | {'수익': {'판정': '부분', '이유': 'x'}},
-            '지출근거': [], '점수': score, '점수근거': {k: 'x' for k in pipeline.SCORE_LINES},
-            '근거': [{'글': '15-01', '연결': 'x'}]}
-    return {'테마': [{'이름': 'a', '설명': 'b', '근거': ['15-01']}], '데이터한계': '없음', '직전대비': '없음',
-            '아이디어': [idea('Software', 'One', 3), idea('DataAI', 'Two', 3), idea('ITServices', 'Three', 2), idea('Media', 'Four', 3)]}
+            '카테고리': cat, '이름': prefix + name, '한줄설명': f'{name} 설명', '세부카테고리': '생활', '직전관계': '신규', '문제': f'{name} 문제다',
+            '누가언제얼마나': f'{name}을 매일 겪는다', '지금해결법': f'{name}은 직접 적는다(추정)', '해결방안': f'{name}으로 푼다',
+            '수익모델': f'{name} 월 이용료(가설)',
+            '기준': {c: ['충족', f'{name} {c} 이유'] for c in check_outputs.CRITERIA} | {'수익': ['부분', f'{name} 지출 근거 없음']},
+            '지출근거': [], '점수': score, '점수이유': f'{name}은 근거가 적다', '근거': [{'글': '15-01', '연결': f'{name}의 근거'}]}
+    return {'테마': [{'이름': '비용', '설명': '비용 부담이 나온다', '근거': ['15-01']}], '데이터한계': '글이 적다', '직전대비': '겹치지 않는다',
+            '아이디어': [idea(c, n, k) for c, n, k in zip(check_outputs.CATEGORIES, NAMES, scores)]}
 
 
-def report(i, url, title):
-    grades = '\n'.join(f'- **{n}. {c}**: `{i["기준"][c]["판정"]}` — x' for n, c in enumerate(check_outputs.CRITERIA, 1))
-    return (f'실행시간 : {RID}\n\n# {i["이름"]}: {i["한줄설명"]}\n\n## 9. 실현 가능성 점수: **{i["점수"]} / 5**\n\n'
-            f'### 생활 유익성\n{grades}\n\n## 10. 참고 RSS FEED\n### {title}\n- **링크**: {url}\n')
+def plan(name, folder=F):
+    return {'폴더': folder, '아이디어': name, '핵심기능': [[f'{name} 기능', '설명', '차별점']],
+            'MVP': {'만들것': f'{name} 화면', '만들지않을것': '진단', '기술': '웹'}, '확장': '기관용 화면', '첫고객': '동네 모임',
+            '위험': [['잊는다', '안 쓴다', '알린다']], '점수근거': {k: f'{name} {k}' for k in reports.SCORE_LINES},
+            '기준이유': {c: f'{name} {c} 자세한 이유' for c in check_outputs.CRITERIA}}
 
 
 class Workspace(unittest.TestCase):
     """임시 작업 공간. 모델 자리에는 정해 둔 결과를 넣는다."""
+    FOLDERS, ARGS = (F,), (F,)
 
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         self.addCleanup(os.chdir, os.getcwd())
         os.chdir(tmp.name)
-        os.mkdir(F)
-        pipeline.dump(f'{F}/rss-feeds.json', {'피드': 'https://a.com/rss'})
-        _, out = quiet(pipeline.main, ['start', F])
-        self.work = out.split('작업 폴더: ')[1].splitlines()[0]
+        for f in self.FOLDERS:
+            os.mkdir(f)
+            pipeline.dump(f'{f}/rss-feeds.json', {'피드': 'https://a.com/rss'})
+        _, self.first = quiet(pipeline.main, ['start', *self.ARGS])
+        self.work = self.first.split('작업 폴더: ')[1].splitlines()[0]
 
     def next(self, *extra):
         return quiet(pipeline.main, ['next', '-w', self.work, *extra])[1]
 
-    def put_list(self, count=4):
-        path = f'{F}/trends_data_1차_2027-01-02_095900.json'
+    def run_(self):
+        return pipeline.Run(self.work)
+
+    def order(self, out):
+        """출력된 지시 파일의 내용."""
+        return '\n'.join(pipeline.ts.read(p) for p in re.findall(r'지시 파일: (\S+)', out))
+
+    def put_list(self, count=4, folder=F):
+        path = f'{folder}/trends_data_1차_2027-01-02_095900.json'
         pipeline.dump(path, [item(n) for n in range(1, count + 1)])
-        pipeline.write(f'{self.work}/{F}/1차.txt', path)
+        pipeline.write(f'{self.work}/{folder}/1차.txt', path)
         return path
 
-    def judge(self, rows):
-        pipeline.write(f'{self.work}/판단.txt', '\n'.join(' | '.join(r) for r in rows))
+    def judge(self, *lines, name='판단.txt'):
+        pipeline.write(f'{self.work}/{name}', '\n'.join(lines))
 
-    def to_decision(self):
-        path = self.put_list()
-        self.next()
-        self.judge([('15-01', '선택', 'a'), ('15-02', '선택', 'b'), ('15-03', '보류', 'c'), ('15-04', '제외', '인사 소식')])
-        self.assertIn('step2.py', self.next())
+    def read_articles(self, folder=F):
+        """상세 수집까지 끝난 것으로 만든다."""
+        path = f'{folder}/trends_data_1차_2027-01-02_095900.json'
         data = pipeline.load(path)
         for it, state in zip(data, ('성공', '실패', '보류', '제외')):
             it['수집상태'], it['요약정보'] = state, f'{state} 내용'
-        pipeline.dump(f'{F}/trends_data_2차_{RID}.json', data)
-        pipeline.write(f'{self.work}/{F}/2차.txt', f'{F}/trends_data_2차_{RID}.json')
+        pipeline.dump(f'{folder}/trends_data_2차_{RID}.json', data)
+        pipeline.write(f'{self.work}/{folder}/2차.txt', f'{folder}/trends_data_2차_{RID}.json')
+
+    def to_decision(self):
+        self.put_list()
+        self.next()
+        self.judge('15-01 | 선택 | a', '15-02 | 선택 | b', '15-03 | 보류 | c', '제외 | 인사 소식 | 15-04')
+        self.assertIn('collect 본문', self.next())
+        self.read_articles()
         self.assertIn('rss-analyze', self.next())
         self.evidence(글성격='보도')
         self.assertIn('rss-idea', self.next())
 
-    def evidence(self, **extra):
-        pipeline.dump(f'{self.work}/{F}/근거표.json', [{
+    def evidence(self, folder=F, **extra):
+        pipeline.dump(f'{self.work}/{folder}/근거표.json', [{
             '글ID': '15-01', '본문확인': '일치', '실제불편': 'x', '크기': 'x', '지출신호': '없음', '기존해결법': '없음',
-            '쓸수있음': True, '이유': 'x', **extra}])
+            '쓸수있음': True, '이유': 'x', '글성격': '보도', **extra}])
 
-    def decide(self, d):
-        pipeline.dump(f'{self.work}/{F}/결정표.json', d)
-        return pipeline.check_decision(pipeline.Run(self.work), F)
+    def decide(self, d, folder=F):
+        pipeline.dump(f'{self.work}/{folder}/결정표.json', d)
+        return pipeline.check_decision(self.run_(), folder)
 
-    def write_reports(self, d):
-        rows = []
-        for i in d['아이디어']:
-            pipeline.write(f'{F}/{RID}_idea_{i["카테고리"]}_{i["이름"]}.md', report(i, 'https://a.com/news/1', item(1)['title']))
-            rows.append(f'| {i["이름"]} | x | **{i["점수"]} / 5** | x | [a](https://a.com/news/1) |')
-        line = check_outputs.count_line(pipeline.load(f'{F}/trends_data_2차_{RID}.json'))
-        pipeline.write(f'{F}/{RID}_idea_Main_Summary.md', f'실행시간 : {RID}\n\n- {line}\n\n' + '\n'.join(rows))
+    def plans(self, *rows, name='상세계획.json'):
+        pipeline.dump(f'{self.work}/{name}', list(rows))
+
+    def doc(self, name, folder=F):
+        i = next(i for i in self.run_().decision(folder)['아이디어'] if i['이름'] == name)
+        return f'{folder}/{pipeline.doc_name(RID, i)}'
+
+    def write_picks(self):
+        """작성 담당 대신 추천 문서를 쓴다."""
+        run = self.run_()
+        for f, name in run.conf['추천']:
+            i = next(i for i in run.decision(f)['아이디어'] if i['이름'] == name)
+            pipeline.write(self.doc(name, f), reports.full_doc(RID, i, run.ok_items(f)))
 
 
 class Flow(Workspace):
-    def test_whole_run_and_material_has_only_read_articles(self):
+    def test_whole_run_writes_one_full_document_and_fills_the_rest(self):
+        self.assertIn('collect 목록', self.first)
         self.to_decision()
         material = pipeline.ts.read(f'{self.work}/{F}/자료.md')
         self.assertIn('https://a.com/news/1', material)
         for n in (2, 3, 4):
             self.assertNotIn(f'https://a.com/news/{n}', material)
-        self.assertIn('목록 4건 / 선택 2건 / 보류에서 더 연 글 0건 / 본문 성공 1건 / 실패 1건 / 제외 1건 / 보류 1건', material)
-        d = decision()
-        self.assertEqual(self.decide(d), [])
-        self.assertIn('rss-write', self.next())
-        self.write_reports(d)
+        self.decide(decision())
+        self.plans(plan('One'))
         out = self.next()
-        self.assertIn('보고서 PASS', out)
-        self.assertIn('=== 끝', out)
+        self.assertEqual(out.count('=== 부를 에이전트'), 1)
+        self.assertIn('rss-write', out)
+        order = self.order(out)
+        self.assertIn('One 기능', order)
+        self.assertNotIn('Four 문제다', order)
+        self.write_picks()
+        out = self.next()
+        for want in ('보고서 PASS', '=== 끝', f'자세한 문서를 쓴 아이디어: {F}/One', 'Software One 3점', '목록 4건 / 선택 2건'):
+            self.assertIn(want, out)
+        self.assertEqual([reports.kind_of(pipeline.ts.read(self.doc(n))) for n in NAMES], [reports.FULL] + [reports.SHORT] * 3)
 
-    def test_missing_verdict_is_retried_once_then_folder_stops(self):
+    def test_filled_sentences_are_the_decision_sentences(self):
+        self.to_decision()
+        self.decide(decision())
+        self.plans(plan('One'))
+        self.next()
+        main = pipeline.ts.read(f'{F}/{RID}_idea_Main_Summary.md')
+        d = self.run_().decision(F)
+        for want in ('비용 부담이 나온다', '겹치지 않는다', '본문을 읽은 글이 1건뿐이다. 글이 적다',
+                     '목록 4건 / 선택 2건 / 보류에서 더 연 글 0건 / 본문 성공 1건 / 실패 1건 / 제외 1건 / 보류 1건'):
+            self.assertIn(want, main)
+        for i in d['아이디어']:
+            for k in ('한줄설명', '문제', '해결방안', '수익모델'):
+                self.assertIn(i[k], main)
+        self.assertEqual((main.count('(자세한 문서)'), main.count('(짧은 문서)')), (1, 3))
+        for i in d['아이디어'][1:]:
+            text = pipeline.ts.read(self.doc(i['이름']))
+            for want in [i[k] for k in ('한줄설명', '문제', '누가언제얼마나', '지금해결법', '해결방안', '수익모델', '점수이유')] + \
+                    [f'`{g}` — {why}' for g, why in i['기준'].values()] + ['성공 내용', i['근거'][0]['연결'], 'https://a.com/news/1']:
+                self.assertIn(want, text)
+
+    def test_plan_for_wrong_idea_asks_only_for_the_missing_one(self):
+        self.to_decision()
+        self.decide(decision())
+        self.plans(plan('Four'))        # 추천 1순위는 One
+        out = self.next()
+        self.assertIn('rss-idea (상세계획)', out)
+        order = self.order(out)
+        self.assertIn('상세계획_2.json', order)
+        self.assertIn('One 문제다', order)
+        self.assertNotIn('Two 문제다', order)
+        self.plans(plan('One'), name='상세계획_2.json')
+        self.assertIn('rss-write', self.next())
+        self.assertFalse(self.run_().decision(F)['아이디어'][3].get('자세히'))
+
+    def test_plan_failing_twice_leaves_short_document(self):
+        self.to_decision()
+        self.decide(decision())
+        bad = plan('One')
+        bad['MVP'] = '화면'
+        self.plans(bad)
+        self.assertIn('상세계획', self.next())
+        self.assertIn('재시도', self.next())
+        out = self.next()
+        self.assertIn('짧은 문서로 남긴다', out)
+        self.assertIn('보고서 PASS', out)
+        self.assertEqual(reports.kind_of(pipeline.ts.read(self.doc('One'))), reports.SHORT)
+
+    def test_written_document_failing_twice_is_filled_by_script(self):
+        self.to_decision()
+        self.decide(decision())
+        self.plans(plan('One'))
+        self.next()
+        for want in ('재시도', '보고서 PASS'):
+            pipeline.write(self.doc('One'), f'실행시간 : {RID}\n\n# One: One 설명\n')
+            out = self.next()
+            self.assertIn(want, out)
+        self.assertIn('두 번 검사에서 걸려', out)
+        text = pipeline.ts.read(self.doc('One'))
+        for want in ('## 3. 핵심 기능', 'One 기능', '## 8. 리스크', 'One 실제 불편 자세한 이유', '## 10. 참고 RSS FEED'):
+            self.assertIn(want, text)
+
+    def test_missing_verdict_is_asked_alone_once_then_folder_stops(self):
         self.put_list()
         self.next()
-        self.judge([('15-01', '선택', 'a')])
+        self.judge('15-01 | 선택 | a', '제외 | 인사 소식 | 15-03, 15-04')
         out = self.next()
         self.assertIn('재시도', out)
-        self.assertIn('15-02', out)
+        order = self.order(out)
+        self.assertIn('15-02 |', order)
+        self.assertNotIn('15-01 |', order)
         self.assertIn('중단', self.next())
+
+    def test_added_verdict_completes_the_first(self):
+        path = self.put_list()
+        self.next()
+        self.judge('15-01 | 선택 | a', '제외 | 인사 소식 | 15-03 15-04')
+        self.next()
+        self.judge('15-02 | 보류 | b', name='판단_추가.txt')
+        self.assertIn('collect 본문', self.next())
+        self.assertEqual([(it['판단'], it['판단이유']) for it in pipeline.load(path)],
+                         [('선택', 'a'), ('보류', 'b'), ('제외', '인사 소식'), ('제외', '인사 소식')])
+
+    def test_same_article_twice_fails(self):
+        self.put_list()
+        self.next()
+        self.judge('15-01 | 선택 | a', '15-02 | 보류 | b', '제외 | 인사 소식 | 15-01, 15-03, 15-04')
+        self.assertIn('두 번 적음', self.next())
 
     def test_resume_counts_tries_again(self):
         self.next()
-        self.next()
+        self.assertIn('중단', self.next())
+        conf = pipeline.load(f'{self.work}/run.json')
+        pipeline.dump(f'{self.work}/run.json', {**conf, '중단': {}})
         self.assertIn('rss-collect', self.next('--resume'))
+
+    def test_resume_after_reports_keeps_them(self):
+        self.to_decision()
+        self.decide(decision())
+        self.plans(plan('One'))
+        self.next()
+        short = pipeline.ts.read(self.doc('Two'))
+        self.assertIn('rss-write', self.next('--resume'))       # 추천 문서만 아직 없다
+        self.write_picks()
+        self.assertIn('=== 끝', self.next('--resume'))
+        self.assertEqual(pipeline.ts.read(self.doc('Two')), short)
 
     def test_too_many_chosen_fails(self):
         self.put_list(pipeline.SELECT_MAX + 1)
         self.next()
-        self.judge([(f'15-{n:02d}', '선택', 'x') for n in range(1, pipeline.SELECT_MAX + 2)])
-        self.assertIn('상한', self.next())
+        self.judge(*(f'15-{n:02d} | 선택 | x' for n in range(1, pipeline.SELECT_MAX + 2)))
+        out = self.next()
+        self.assertIn('상한', out)
+        self.assertIn('가장 약한 1건', self.order(out))
 
     def test_empty_list_stops_folder(self):
         self.put_list(0)
@@ -211,21 +335,48 @@ class Flow(Workspace):
         self.next()
         got = [it.get('판단이유') for it in pipeline.load(path)]
         self.assertEqual(got, ['직전 실행과 같은 글', None, '직전 실행과 같은 글', None])
-        self.assertNotIn('15-01 |', pipeline.ts.read(f'{self.work}/목록.md'))
+        self.assertNotIn('15-01 |', pipeline.ts.read(f'{self.work}/{F}/목록.md'))
 
     def test_hard_to_read_site_is_marked(self):
         old = [item(n, 수집상태='실패') for n in (90, 91, 92)] + [item(93, 수집상태='제외')]
         pipeline.dump(f'{F}/trends_data_2차_2027-01-01_100000.json', old)
         self.put_list()
         self.next()
-        self.assertIn('[최근 본문 0/3건만 읽힌 사이트]', pipeline.ts.read(f'{self.work}/목록.md'))
+        self.assertIn('[최근 본문 0/3건만 읽힌 사이트]', pipeline.ts.read(f'{self.work}/{F}/목록.md'))
+
+    def test_previous_ideas_are_given_as_names_and_lines(self):
+        pipeline.write(f'{F}/2027-01-01_100000_idea_Main_Summary.md', '지난 메인')
+        pipeline.write(f'{F}/2027-01-01_100000_idea_Media_Old.md', '실행시간 : x\n\n# Old: 지난 설명\n\n지난 본문')
+        self.to_decision()
+        text = pipeline.ts.read(f'{self.work}/{F}/아이디어자료.md')
+        self.assertIn('Old: 지난 설명', text)
+        self.assertNotIn('지난 본문', text)
+
+    def test_unusable_article_is_not_passed_on(self):
+        self.put_list()
+        self.next()
+        self.judge('15-01 | 선택 | a', '15-02 | 선택 | b', '제외 | 인사 소식 | 15-03 15-04')
+        self.next()
+        self.read_articles()
+        path = f'{F}/trends_data_2차_{RID}.json'
+        data = pipeline.load(path)
+        data[1].update(수집상태='성공', 요약정보='로그인 안내')
+        pipeline.dump(path, data)
+        self.next()
+        rows = [{'글ID': '15-02', '쓸수있음': False, '이유': '본문이 아님'}]
+        self.evidence()
+        pipeline.dump(f'{self.work}/{F}/근거표.json', pipeline.load(f'{self.work}/{F}/근거표.json') + rows)
+        self.assertIn('rss-idea', self.next())
+        text = pipeline.ts.read(f'{self.work}/{F}/아이디어자료.md')
+        self.assertIn('쓸 수 있는 글 1건', text)
+        self.assertNotIn('로그인 안내', text)
 
     def test_score_caps_and_profit_rule(self):
         self.to_decision()
         d = decision()
         d['아이디어'][0]['점수'] = 4
         self.assertIn('상한은 3점', ' '.join(self.decide(d)))
-        d['아이디어'][0]['기준']['수익']['판정'] = '충족'
+        d['아이디어'][0]['기준']['수익'][0] = '충족'
         self.assertIn('지출근거', ' '.join(self.decide(d)))
         d['아이디어'][0]['지출근거'] = ['15-01']
         self.evidence(글성격='자사발표·홍보', 지출신호='회사 발표: 2,400만 명 이용')
@@ -235,9 +386,10 @@ class Flow(Workspace):
 
     def test_odd_shape_is_reported_not_raised(self):
         self.to_decision()
-        d = decision()
-        d['아이디어'][0]['기준'] = '모두 충족'
-        self.assertIn('모양이 예시와 다름', ' '.join(self.decide(d)))
+        for bad in ('모두 충족', {c: '충족' for c in check_outputs.CRITERIA}):
+            d = decision()
+            d['아이디어'][0]['기준'] = bad
+            self.assertTrue(self.decide(d))
 
     def test_article_id_in_sentence_fails(self):
         self.to_decision()
@@ -253,86 +405,190 @@ class Flow(Workspace):
         d['아이디어'][0]['근거'] = [{'글': '15-04', '연결': 'x'}]
         self.assertIn('15-04', ' '.join(self.decide(d)))
 
-    def test_changed_report_fails(self):
+    def test_sentences_cannot_break_the_tables(self):
         self.to_decision()
         d = decision()
-        self.decide(d)
-        path = f'{F}/{RID}_idea_Software_One.md'
-        for old, new, want in [('**3 / 5**', '**4 / 5**', '점수가 결정표'), ('`부분`', '`충족`', '수익'),
-                               ('One 설명', '다른 설명', '제목이 결정표'),
-                               ('https://a.com/news/1\n', 'https://a.com/news/1\nhttps://a.com/news/4\n', '제외·보류')]:
-            self.write_reports(d)
-            text = pipeline.ts.read(path)
-            self.assertIn(old, text)
-            pipeline.write(path, text.replace(old, new))
-            errs, _ = pipeline.check_report(pipeline.Run(self.work), F)
-            self.assertIn(want, ' '.join(errs))
+        d['아이디어'][1]['수익모델'] = '월 1만원 | 연 10만원\n(가설)'
+        self.assertEqual(self.decide(d), [])
+        self.assertEqual(self.run_().decision(F)['아이디어'][1]['수익모델'], '월 1만원 / 연 10만원 (가설)')
+
+    def test_rating_quoted_from_article_is_not_a_score(self):
+        self.to_decision()
+        path = f'{F}/trends_data_2차_{RID}.json'
+        data = pipeline.load(path)
+        data[0]['요약정보'] = '이용자 평점은 4.7 / 5 점이다'
+        pipeline.dump(path, data)
+        self.decide(decision())
+        self.plans(plan('One'))
+        self.next()
+        self.write_picks()
+        self.assertIn('보고서 PASS', self.next())
+
+    def test_changed_report_fails(self):
+        self.to_decision()
+        self.decide(decision())
+        self.plans(plan('One'))
+        self.next()
+        self.write_picks()
+        good = {n: pipeline.ts.read(self.doc(n)) for n in ('One', 'Two')}
+        self.assertEqual(pipeline.check_report(self.run_(), F), ([], []))
+        for name, old, new, want in [
+                ('One', '**3 / 5**', '**4 / 5**', '점수가 결정표'), ('Two', '**2 / 5**', '**3 / 5**', '점수가 결정표'),
+                ('One', '`부분`', '`충족`', '수익'), ('Two', '`부분`', '`충족`', '수익'), ('Two', 'Two 설명', '다른 설명', '제목이 결정표'),
+                ('One', '## 8. 리스크 및 대응', '## 리스크', '`## 8. 리스크 및 대응` 절이 없음'),
+                ('Two', '> 짧은 문서:', '> 문서:', '문서 종류'),
+                ('One', 'https://a.com/news/1\n', 'https://a.com/news/1\nhttps://a.com/news/4\n', '제외·보류')]:
+            self.assertIn(old, good[name])
+            pipeline.write(self.doc(name), good[name].replace(old, new))
+            self.assertIn(want, ' '.join(pipeline.check_report(self.run_(), F)[0]))
+            pipeline.write(self.doc(name), good[name])
 
     def test_wrong_counts_fail(self):
         self.to_decision()
-        d = decision()
-        self.decide(d)
-        self.write_reports(copy.deepcopy(d))
+        self.decide(decision())
+        self.plans(plan('One'))
+        self.next()
+        self.write_picks()
         path = f'{F}/{RID}_idea_Main_Summary.md'
         pipeline.write(path, pipeline.ts.read(path).replace('목록 4건', '목록 2건'))
-        self.assertIn('수집 건수', ' '.join(pipeline.check_report(pipeline.Run(self.work), F)[0]))
+        self.assertIn('수집 건수', ' '.join(pipeline.check_report(self.run_(), F)[0]))
 
-    def test_three_at_a_time_and_failed_folder_does_not_block_others(self):
-        names = [f'{n}_x' for n in range(20, 25)]
-        for f in names:
-            os.mkdir(f)
-            pipeline.dump(f'{f}/rss-feeds.json', {'피드': 'https://a.com/rss'})
-        _, out = quiet(pipeline.main, ['start', *names, '없는폴더'])
-        self.assertIn('[WARN] 없는폴더', out)
-        self.work = out.split('작업 폴더: ')[1].splitlines()[0]
-        self.assertEqual(self.next().count('=== 부를 에이전트'), pipeline.MAX_PARALLEL)
+    def test_rules_are_cut_by_role(self):
+        judge, idea = pipeline.rules('9.', '생활 유익성 기준'), pipeline.rules('1.', '5.', '추천 순서')
+        self.assertIn('제외한다', judge)
+        self.assertNotIn('## 5.', judge)
+        self.assertIn('보정 규칙', idea)
+        self.assertIn('앞의 3개', idea)
+        self.assertNotIn('## 6.', idea)
 
-        def collected(f, n):
-            path = f'{f}/trends_data_1차_2027-01-02_095900.json'
-            pipeline.dump(path, [item(n)])
-            pipeline.write(f'{self.work}/{f}/1차.txt', path)
-        for n, f in enumerate(names[1:3]):      # 첫 폴더는 실패
-            collected(f, n)
-        out = self.next()
-        self.assertEqual(out.count('=== 부를 에이전트'), 3)
-        self.assertIn('20_x, 재시도', out)
-        for n, f in enumerate(names[3:], 3):
-            collected(f, n)
+
+class ManyFolders(Workspace):
+    FOLDERS = tuple(f'{n}_x' for n in range(20, 26))
+    ARGS = (*FOLDERS, '없는폴더')
+
+    def to_evidence(self):
+        for f in self.FOLDERS:
+            pipeline.dump(self.put_list(folder=f), [item(f'{f}{n}') for n in range(1, 5)])
+        self.next()
+        self.judge(*(f'{f[:2]}-{n:02d} | 선택 | x' for f in self.FOLDERS for n in (1, 2)), '제외 | 그 밖 | '
+                   + ', '.join(f'{f[:2]}-{n:02d}' for f in self.FOLDERS for n in (3, 4)))
+        self.next()
+        for f in self.FOLDERS:
+            self.read_articles(f)
+        return self.next()
+
+    def evidence_of(self, f):
+        self.evidence(f, 글ID=f'{f[:2]}-01')
+
+    def decision_of(self, f, scores):
+        text = json.dumps(decision(scores, prefix=f'N{f[:2]}'), ensure_ascii=False).replace('15-01', f'{f[:2]}-01')
+        pipeline.dump(f'{self.work}/{f}/결정표.json', json.loads(text))
+
+    def test_one_collector_for_all_and_failed_folder_does_not_block_others(self):
+        self.assertIn('[WARN] 없는폴더', self.first)
+        self.assertEqual(self.first.count('=== 부를 에이전트'), 1)
+        ran, lock = [], []
+
+        def fake(cmd, **_):
+            f = cmd[cmd.index('-f') + 1]
+            ran.append(f)
+            lock.append(f)
+            self.assertLessEqual(len(lock), pipeline.MAX_PARALLEL)
+            if f != '20_x':
+                self.put_list(folder=f)
+            lock.remove(f)
+            return mock.Mock(stdout='1차 수집 완료. 총 항목 수: 4\n긴 출력', returncode=int(f == '20_x'))
+        with mock.patch.object(pipeline.subprocess, 'run', fake):
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out), self.assertRaises(SystemExit):
+                pipeline.main(['collect', '목록', '-w', self.work])
+            self.assertEqual(sorted(ran), list(self.FOLDERS))
+            self.assertIn('20_x: 실패', out.getvalue())
+            self.assertNotIn('긴 출력', out.getvalue())
+            self.assertIn('재시도', self.next())
+            ran.clear()
+            with contextlib.redirect_stdout(io.StringIO()), self.assertRaises(SystemExit):
+                pipeline.main(['collect', '목록', '-w', self.work])
+            self.assertEqual(ran, ['20_x'])     # 끝난 폴더는 다시 하지 않는다
         out = self.next()
         self.assertIn('20_x: 수집 단계를 두 번 실패함', out)
-        out += self.next()
         self.assertIn('rss-judge', out)
-        self.assertIn('판단할 글 1건', out)
+
+    def test_analysis_is_grouped_and_only_failed_folder_is_retried(self):
+        out = self.to_evidence()
+        self.assertEqual(out.count('rss-analyze'), 2)
+        for f in self.FOLDERS[:-1]:
+            self.evidence_of(f)
+        out = self.next()
+        self.assertEqual(out.count('rss-analyze'), 1)
+        order = self.order(out)
+        self.assertIn('25_x', order)
+        self.assertNotIn('20_x', order)
+
+    def test_three_best_of_all_folders_get_full_documents(self):
+        self.to_evidence()
+        for f in self.FOLDERS:
+            self.evidence_of(f)
+        self.assertIn('앞의 3개', self.order(self.next()))
+        for f in self.FOLDERS:
+            self.decision_of(f, (2, 3, 2, 2) if f in ('21_x', '23_x', '24_x', '25_x') else (1, 2, 2, 1))
+        best = json.load(open(f'{self.work}/24_x/결정표.json', encoding='utf-8'))
+        best['아이디어'][1]['근거'].append({'글': '24-01', '연결': '같은 글은 한 번만 센다'})
+        best['아이디어'][1]['기준']['끌림'][0] = '부분'         # 충족이 하나 적어 25_x보다 뒤
+        pipeline.dump(f'{self.work}/24_x/결정표.json', best)
+        picks = [('21_x', 'N21Two'), ('23_x', 'N23Two'), ('25_x', 'N25Two')]
+        self.plans(*(plan(n, f) for f, n in picks))
+        out = self.next()
+        self.assertEqual(out.count('=== 부를 에이전트: rss-write'), 1)
+        self.assertEqual([tuple(x) for x in self.run_().conf['추천']], picks)
+        self.write_picks()
+        out = self.next()
+        self.assertEqual(out.count(': 보고서 PASS'), 6)
+        self.assertNotIn('종합 파일', out)        # 폴더를 적어 돌리면 종합은 없다
+
+    def test_failed_decision_is_asked_again_without_the_others(self):
+        self.to_evidence()
+        for f in self.FOLDERS:
+            self.evidence_of(f)
+        self.next()
+        for f in self.FOLDERS:
+            self.decision_of(f, (2, 3, 2, 2))
+        self.decision_of('22_x', (2, 5, 2, 2))
+        out = self.next()
+        order = self.order(out)
+        self.assertIn('상한은 3점', order)
+        self.assertIn('결정표 ' + self.work + '/22_x/결정표.json', order)
+        self.assertNotIn('결정표 ' + self.work + '/21_x/결정표.json', order)
+        self.assertIn('21_x / N21Two: Two 설명 (3점', order)
 
 
 class Corrections(Workspace):
-    """종합 단계가 찾은 오류를 폴더 보고서에 반영한다."""
-    SOURCE = '수도권에 5㎜ 안팎의 비나 1~7㎝의 눈이 내린다. 경기도는 비상 1단계를 가동했다.'
+    """종합 단계가 찾은 오류를 폴더 보고서에 반영한다. One은 추천(자세한 문서), 나머지는 짧은 문서다."""
+    ARGS = ('all',)
+    SOURCE = '수도권에 5㎜ 안팎의 비나 1~7㎝의 눈이 내린다. 경기도는 비상 1단계를 가동했다. 등유는 리터당 1320원이다.'
     WRONG, RIGHT = '수도권에 1~7㎝의 눈이나 비가 온다', '수도권에 5㎜ 안팎의 비나 1~7㎝의 눈이 온다'
+    WRONG2, RIGHT2 = '등유가 리터당 1230원이다', '등유가 리터당 1320원이다'
 
     def setUp(self):
         super().setUp()
-        conf = pipeline.load(f'{self.work}/run.json')
-        pipeline.dump(f'{self.work}/run.json', {**conf, 'all': True})
         self.to_decision()
-        data = pipeline.load(f'{F}/trends_data_2차_{RID}.json')
+        path = f'{F}/trends_data_2차_{RID}.json'
+        data = pipeline.load(path)
         data[0]['요약정보'] = self.SOURCE
-        pipeline.dump(f'{F}/trends_data_2차_{RID}.json', data)
-        quiet(pipeline.make_material, pipeline.Run(self.work), F)
-        d = decision()
-        d['아이디어'][0]['문제'] = self.WRONG + '.'
-        self.decide(d)
-        self.write_reports(d)
-        self.one, self.main = f'{F}/{RID}_idea_Software_One.md', f'{F}/{RID}_idea_Main_Summary.md'
-        self.add(self.one, f'- **문제 정의**: {self.WRONG}.\r\n- 비상 1단계를 가동했다.')
-        self.add(self.one, '- **수요 신호**: 강함')
-        self.add(self.main, f'- {self.WRONG}. {self.WRONG}.')
+        pipeline.dump(path, data)
+        quiet(pipeline.make_material, self.run_(), F)
         self.old = f'{F}/2027-01-01_100000_idea_Software_Old.md'
         pipeline.write(self.old, self.WRONG)
+        d = decision((3, 2, 2, 2))
+        for k in (0, 1):
+            d['아이디어'][k]['문제'] = self.WRONG + '.'
+        d['아이디어'][1]['점수이유'] = self.WRONG2
+        self.decide(d)
+        self.plans(plan('One'))
+        self.next()
+        self.write_picks()
+        self.assertIn('rss-total', self.next())
         self.before = self.reports()
-
-    def add(self, path, text):
-        pipeline.fix.write_raw(path, pipeline.fix.read_raw(path) + '\n' + text + '\n')
 
     def reports(self):
         return {n: pipeline.fix.read_raw(f'{F}/{n}') for n in sorted(os.listdir(F)) if n.endswith('.md')}
@@ -341,137 +597,214 @@ class Corrections(Workspace):
         return {'폴더': F, '내용': 'One: 눈과 비의 양을 합침', '근거글': '15-01', '원문': '5㎜ 안팎의 비나 1~7㎝의 눈',
                 '고침': [{'전': a, '후': b} for a, b in edits or [(self.WRONG, self.RIGHT)]], **extra}
 
-    def total(self, *fixes, asks=(), scores=(3, 3, 2, 3), plan=True):
-        """종합 담당 대신 종합 파일과 수정표를 쓴다."""
-        conf = pipeline.load(f'{self.work}/run.json')
-        path = conf['종합파일'] = '99_idea-total-summary/2027-01-02_110000_idea_Total_Summary.md'     # RUN_ID보다 늦은 시각
-        pipeline.dump(f'{self.work}/run.json', conf)
-        ideas = decision()['아이디어']
-        n = pipeline.load(f'{F}/trends_data_2차_{RID}.json')
-        rows = [f'| {i["이름"]} | {i["한줄설명"]} | `{F}` | {i["카테고리"]} | **{s} / 5** | '
-                f'[상세 보고서](../{F}/{RID}_idea_{i["카테고리"]}_{i["이름"]}.md) | [a](https://a.com/news/1) |'
-                for i, s in zip(ideas, scores)]
-        pipeline.write(path, '\n'.join([
-            f'실행시간 : {os.path.basename(path)[:17]}', '', '## 1. 실행 개요', '',
-            '| 폴더 | RUN_ID | 수집 | 선택 | 요약 성공 | 제외 | 검증 결과 | Main Summary |', '|---|---|---|---|---|---|---|---|',
-            f'| `{F}` | `{RID}` | {len(n)} | 2 | 1 | 1 | PASS (WARN 0) | [Main Summary](../{F}/{RID}_idea_Main_Summary.md) |', '',
-            '## 2. 먼저 볼 만한 아이디어', '', '추천 없음. 뛰어난 것이 없다.', '', '## 3. 나머지 아이디어', '',
-            '| 아이디어 | 한 줄 설명 | 폴더 | 카테고리 | 점수 | 상세 보고서 | 대표 근거 기사 |', '|---|---|---|---|---|---|---|', *rows, '',
-            '## 4. 폴더끼리 겹치는 아이디어와 불편', '- 없음', '', '## 5. 참고할 점', '- **데이터 한계**: 없음', '',
-            '### 바로잡은 내용', '', '{비움}', '', '### 확인 필요', '', '{비움}', '']))
+    def total(self, *fixes, asks=(), plan=True, **words):
+        """종합 담당 대신 수정표와 종합글을 쓴다."""
+        pipeline.dump(f'{self.work}/종합글.json', {
+            '추천이유': {n: f'{n}을 고른 이유(15-01)' for n in NAMES}, '추천없음': '', '겹침': [['날씨', 'One(15), Two(15)']], '추정': '가격은 가설이다', **words})
         if plan:
             pipeline.dump(f'{self.work}/수정표.json', {'고칠것': list(fixes), '확인필요': list(asks)})
-        return path
+
+    def finish(self):
+        """마지막 `next`. 종합 파일의 시각이 RUN_ID보다 늦게 한다."""
+        conf = pipeline.load(f'{self.work}/run.json')
+        pipeline.dump(f'{self.work}/run.json', {**conf, '종합파일': '99_idea-total-summary/2027-01-02_110000_idea_Total_Summary.md'})
+        return self.next()
+
+    def summary(self):
+        return pipeline.ts.read('99_idea-total-summary/2027-01-02_110000_idea_Total_Summary.md')
+
+    def test_total_reads_filled_sentences_once(self):
+        order = self.order(f"지시 파일: {self.work}/지시/{sorted(os.listdir(self.work + '/지시'))[-1]}")
+        self.assertIn('← 추천', order)
+        self.assertIn(self.doc('One'), order)
+        self.assertNotIn(self.doc('Two'), order)
+        text = pipeline.ts.read(f'{self.work}/{F}/대조.md')
+        for want in (self.SOURCE, self.WRONG2, 'Two 크기 이유', 'Three의 근거'):
+            self.assertIn(want, text)
+        self.assertNotIn('One 크기 자세한 이유', text)      # 자세한 문서에서 본다
 
     def test_fixes_every_place_of_this_run_only(self):
-        self.assertIn('수정표.json', self.next())
-        path = self.total(self.fix())
-        out = self.next()
-        self.assertIn('=== 끝', out)
-        self.assertIn('바로잡은 오류 1건', out)
+        self.total(self.fix(), self.fix((self.WRONG2, self.RIGHT2), 원문='등유는 리터당 1320원'))
+        out = self.finish()
+        for want in ('=== 끝', '고침 2건', '못고침 0건', 'PASS'):
+            self.assertIn(want, out)
         after = self.reports()
-        for name, text in self.before.items():      # 맞는 문장과 줄바꿈 방식, 지난 보고서는 그대로다
-            want = text if name == os.path.basename(self.old) else text.replace(self.WRONG, self.RIGHT)
+        for name, text in self.before.items():      # 지난 보고서는 그대로다
+            want = text if name == os.path.basename(self.old) else \
+                text.replace(self.WRONG, self.RIGHT).replace(self.WRONG2, self.RIGHT2)
             self.assertEqual(after[name], want)
-        self.assertIn(self.RIGHT, pipeline.ts.read(f'{self.work}/{F}/결정표.json'))
-        log = pipeline.ts.read(path).split('### 바로잡은 내용')[1]
-        for want in (self.WRONG, self.RIGHT, 'Software_One.md` 1곳', 'Main_Summary.md` 2곳', '(https://a.com/news/1)', '### 확인 필요\n\n- 없음'):
-            self.assertIn(want, log)
-        self.assertNotIn('비움', log)
+        self.assertNotIn(self.WRONG2, after[os.path.basename(self.doc('Two'))])
+        kept = pipeline.ts.read(f'{self.work}/{F}/결정표.json')
+        self.assertIn(self.RIGHT, kept)
+        self.assertNotIn(self.WRONG2, kept)
+        text = self.summary()
+        for want in ('### [1] One', 'One을 고른 이유.\n', '[짧은 문서](', '- **날씨**: One(15), Two(15)', '추정에 기댄 부분**: 가격은 가설이다',
+                     'Two(2점): ' + self.RIGHT2, self.WRONG, 'DataAI_Two.md` 1곳', 'Main_Summary.md` 2곳', '(https://a.com/news/1)',
+                     '### 확인 필요\n\n- 없음'):
+            self.assertIn(want, text)
 
     def test_resume_does_not_apply_twice(self):
         # 고친 말 안에 틀린 말이 들어 있으면 두 번 적용할 때 글이 망가진다
-        self.add(self.main, '- 다른 도는 비상 1단계를 가동했다.')
-        self.before = self.reports()
-        self.next()
-        path = self.total(self.fix(('다른 도는 비상 1단계를', '경기도는 비상 1단계를'), (self.WRONG, self.WRONG + '. ' + self.RIGHT)))
-        self.next()
-        once, log = self.reports(), pipeline.ts.read(path)
-        self.assertEqual(once[os.path.basename(self.one)].count(self.WRONG), 1)
+        self.total(self.fix((self.WRONG, self.WRONG + '. ' + self.RIGHT)))
+        self.finish()
+        once, text = self.reports(), self.summary()
         conf = pipeline.load(f'{self.work}/run.json')
         conf.pop('종합통과')        # 통과를 적기 전에 끊긴 경우
         pipeline.dump(f'{self.work}/run.json', conf)
-        pipeline.write(self.one, self.before[os.path.basename(self.one)])      # 일부만 고치고 끊긴 경우
-        self.next('--resume')
-        self.assertEqual(self.reports(), once)
-        self.assertEqual(pipeline.ts.read(path), log)
-        self.next('--resume')
-        self.assertEqual(self.reports(), once)
+        pipeline.write(self.doc('One'), self.before[os.path.basename(self.doc('One'))])      # 일부만 고치고 끊긴 경우
+        for _ in range(2):
+            self.next('--resume')
+            self.assertEqual(self.reports(), once)
+            self.assertEqual(self.summary(), text)
 
     def test_unconfirmed_fix_is_refused_and_logged(self):
         bad = [self.fix(원문='눈 9㎝가 내린다'), self.fix(근거글='15-02'), self.fix((self.WRONG, '수도권에 9㎝의 눈이 온다')),
                self.fix(('비상 1단계를 가동했다', '비상 단계를 가동했다')), self.fix(('비가 온다', '눈이 온다')),
                self.fix(('보고서에 없는 문장이다', '바꾼 문장이다')), self.fix((self.WRONG, '[a](https://a.com/news/4) 수도권'))]
         bad.append({**self.fix(), '폴더': '11_other'})
-        self.next()
-        self.total(*bad, asks=[{'폴더': F, '문장': '겨울에 몇 차례다', '이유': '근거 글(15-01)에 없음'}])
-        out = self.next()
-        self.assertIn('재시도', out)
+        asks = [{'폴더': F, '문장': '겨울에 몇 차례다', '이유': '근거 글(15-01)에 없음'}]
+        self.total(*bad, asks=asks)
+        self.assertIn('재시도', self.finish())
         self.assertEqual(self.reports(), self.before)
-        path = self.total(*bad, asks=[{'폴더': F, '문장': '겨울에 몇 차례다', '이유': '근거 글(15-01)에 없음'}])
-        self.assertIn('고치지 못한 오류 8건, 확인 필요 1건', self.next())
+        self.assertIn('못고침 8건', self.next())
         self.assertEqual(self.reports(), self.before)
-        log = pipeline.ts.read(path).split('### 바로잡은 내용')[1]
+        log = self.summary().split('### 바로잡은 내용')[1]
         self.assertIn('"겨울에 몇 차례다" — 근거 글에 없음', log)
         self.assertEqual(log.count('고치지 못해'), 8)
 
     def test_fix_that_breaks_check_is_rolled_back_alone(self):
-        self.next()
-        broken = self.fix((f'# One: One 설명\n\n## 9. 실현 가능성 점수: **3 / 5**', '# One: One 설명'))
-        for _ in range(2):
-            self.total(self.fix(), broken)
-            out = self.next()
-        self.assertIn('바로잡은 오류 1건, 고치지 못한 오류 1건', out)
-        text = pipeline.fix.read_raw(self.one)
-        self.assertIn(self.RIGHT, text)
-        self.assertIn('**3 / 5**', text)
+        broken = self.fix(('## 실현 가능성 점수: **2 / 5**\n- **점수를 정한 이유**', '- **점수를 정한 이유**'))
+        self.total(self.fix(), broken)
+        self.finish()
+        self.assertEqual(self.reports(), self.before)        # 다시 부를 때는 고치기 전으로 돌려 둔다
+        out = self.next()
+        self.assertIn('\n- 고침 1건', out)
+        self.assertIn('못고침 1건', out)
+        self.assertIn(self.RIGHT, pipeline.fix.read_raw(self.doc('Two')))
+        self.assertIn('**2 / 5**', pipeline.fix.read_raw(self.doc('Two')))
 
-    def test_score_changes_in_all_places(self):
-        change = {'아이디어': 'One', '점수': 2, '기준': {'수익': {'판정': '미충족', '이유': '낼 사람이 없다'}}, '점수근거': {'수요 신호': '약함'}}
-        self.next()
-        path = self.total(self.fix(점수변경=change), scores=(2, 3, 2, 3))
-        self.assertIn('=== 끝', self.next())
-        text = pipeline.ts.read(self.one)
-        for want in ('점수: **2 / 5**', '- **3. 수익**: `미충족` — 낼 사람이 없다', '- **수요 신호**: 약함'):
-            self.assertIn(want, text)
-        self.assertIn('| One | x | **2 / 5**', pipeline.ts.read(self.main))
-        self.assertIn('| Two | x | **3 / 5**', pipeline.ts.read(self.main))
-        self.assertIn('점수: One 3점 → 2점', pipeline.ts.read(path))
+    def test_score_changes_in_all_places_of_short_and_full_documents(self):
+        def change(name, score):
+            return {'아이디어': name, '점수': score, '기준': {'수익': ['미충족', '낼 사람이 없다']}, '점수이유': '근거가 무너졌다',
+                    '점수근거': {'수요 신호': '약함'}}
+        self.total(self.fix(점수변경=change('Two', 1)), self.fix((self.RIGHT, self.RIGHT + ' 그렇다'), 점수변경=change('One', 2)))
+        self.finish()
+        full, short, main = (pipeline.ts.read(p) for p in (self.doc('One'), self.doc('Two'), f'{F}/{RID}_idea_Main_Summary.md'))
+        for text, score in ((full, 2), (short, 1)):
+            self.assertIn(f'점수: **{score} / 5**', text)
+            self.assertIn('- **3. 수익**: `미충족` — 낼 사람이 없다', text)
+        self.assertIn('- **수요 신호**: 약함', full)
+        self.assertIn('- **점수를 정한 이유**: 근거가 무너졌다', short)
+        self.assertNotIn('수요 신호', short)
+        self.assertRegex(main, r'\| One \|[^|]+\| \*\*2 / 5')
+        self.assertRegex(main, r'\| Two \|[^|]+\| \*\*1 / 5')
+        self.assertRegex(main, r'\| Three \|[^|]+\| \*\*2 / 5')
 
     def test_score_cannot_rise_or_break_cap(self):
-        self.next()
         up = self.fix(점수변경={'아이디어': 'One', '점수': 4})
-        over = self.fix(점수변경={'아이디어': 'One', '점수': 3, '기준': {'수익': {'판정': '미충족', '이유': 'x'}}})
+        over = self.fix(점수변경={'아이디어': 'One', '점수': 3, '기준': {'수익': ['미충족', 'x']}})
         for c, want in ((up, '올릴 수는 없음'), (over, '상한은 2점')):
             self.total(c)
             self.assertIn(want, self.next('--resume'))
             self.assertEqual(self.reports(), self.before)
 
-    def test_total_failing_twice_restores_reports(self):
-        self.next()
-        for _ in range(2):
-            path = self.total(self.fix(), scores=(1, 3, 2, 3))
-            out = self.next()
+    DROP = {'아이디어': 'One', '점수': 1, '기준': {'실제 불편': ['미충족', '불편이 없다'], '수익': ['미충족', '낼 사람이 없다']}}
+
+    def test_new_pick_gets_full_document_without_another_total(self):
+        self.total(self.fix(점수변경=self.DROP))
+        out = self.finish()
+        self.assertIn('rss-idea (상세계획)', out)
+        self.assertEqual(out.count('=== 부를 에이전트'), 1)
+        order = self.order(out)
+        self.assertIn(self.RIGHT, order)        # 바로잡은 결정표로 계획을 세운다
+        self.plans(plan('Two'), name='상세계획_2.json')
+        out = self.next()
+        self.assertIn('추천 Two: 2 / 5', out)
+        self.assertIn('종합 파일', out)
+        text, main = pipeline.ts.read(self.doc('Two')), pipeline.ts.read(f'{F}/{RID}_idea_Main_Summary.md')
+        self.assertEqual(reports.kind_of(text), reports.FULL)
+        for want in ('Two 기능', '## 8. 리스크', self.RIGHT):
+            self.assertIn(want, text)
+        self.assertNotIn(self.WRONG, text)
+        self.assertIn('DataAI_Two.md` (자세한 문서)', main)
+        total = self.summary()
+        picks, rest = total.split('## 3. 나머지')[0], total.split('## 3. 나머지')[1].split('## 4.')[0]
+        self.assertIn('### [1] Two', picks)
+        self.assertNotIn('짧은 문서', picks)
+        self.assertIn('| One |', rest)
+        self.assertIn('[자세한 문서](', rest)        # 내려간 아이디어의 문서는 그대로 자세하다
+        done = self.reports()
+        conf = pipeline.load(f'{self.work}/run.json')
+        conf.pop('종합통과')
+        pipeline.dump(f'{self.work}/run.json', conf)
+        self.assertIn('=== 끝', self.next('--resume'))
+        self.assertEqual(self.reports(), done)
+
+    def test_new_pick_without_plan_is_labelled_short(self):
+        self.total(self.fix(점수변경=self.DROP))
+        self.finish()
+        self.assertIn('재시도', self.next())
+        out = self.next()
+        self.assertIn('=== 끝', out)
+        self.assertIn('(PASS', out)
+        picks = self.summary().split('## 3. 나머지')[0]
+        self.assertIn('### [1] Two', picks)
+        self.assertIn('(짧은 문서. 추천에 새로 들어왔지만', picks)
+
+    def test_unconfirmed_idea_is_not_recommended(self):
+        ask = {'폴더': F, '문장': '62%가 겪는다', '이유': '원문에 없다', '추천제외': 'One'}
+        self.total(asks=[{**ask, '추천제외': 'Nobody'}])
+        self.assertIn('아이디어 이름이 아님', self.finish())
+        self.total(asks=[ask])
+        self.plans(plan('Two'), name='상세계획_2.json')
+        out = self.next()
+        self.assertIn('(PASS', out)
+        self.assertIn('### [1] Two', self.summary())
+        self.assertIn('아이디어 `One`를 추천에서 뺐다', self.summary())
+
+    def test_no_recommendation_keeps_reason(self):
+        self.total(추천없음='모두 근거가 약하다')
+        self.assertIn('(PASS', self.finish())
+        self.assertIn('추천 없음. 모두 근거가 약하다', self.summary())
+
+    def test_total_check_failing_restores_reports(self):
+        self.total(self.fix())
+        with mock.patch.object(pipeline.ts, 'check', side_effect=lambda path, *_: print(
+                '' if '되돌림' in pipeline.ts.read(path) else '[FAIL] 시험용 오류')):
+            out = self.finish()
         self.assertIn('고치기 전으로 되돌린다', out)
         self.assertEqual(self.reports(), self.before)
         self.assertNotIn(self.RIGHT, pipeline.ts.read(f'{self.work}/{F}/결정표.json'))
-        self.assertIn('되돌림', pipeline.ts.read(path))
+        self.assertIn('되돌림', self.summary())
 
-    def test_missing_or_odd_plan_is_asked_again_then_noted(self):
-        self.next()
+    def test_missing_or_odd_result_is_asked_again_then_noted(self):
         self.total(plan=False)
-        self.assertIn('수정표.json이 없음', self.next())
+        self.assertIn('수정표.json이 없음', self.finish())
         pipeline.write(f'{self.work}/수정표.json', '{"고칠것": ["x"], "확인필요": []}')
-        path = self.total(plan=False)
-        self.assertIn('=== 끝', self.next())
-        self.assertIn('아무것도 고치지 않았다', pipeline.ts.read(path))
+        pipeline.write(f'{self.work}/종합글.json', '{}')
+        out = self.next()
+        self.assertIn('=== 끝', out)
+        self.assertIn('아무것도 고치지 않았다', self.summary())
+        self.assertIn('실제 불편은 `충족`', self.summary())       # 고른 이유는 결정표에서 채운다
+
+    def test_total_agent_writing_nothing_twice_still_leaves_summary(self):
+        self.assertIn('재시도', self.next())
+        self.assertIn('=== 끝', self.finish())
+        self.assertIn('아무것도 고치지 않았다', self.summary())
 
     def test_nothing_to_fix(self):
-        self.next()
-        path = self.total()
-        self.assertIn('바로잡은 오류 0건', self.next())
+        self.total()
+        self.assertIn('고침 0건', self.finish())
         self.assertEqual(self.reports(), self.before)
-        self.assertIn('### 바로잡은 내용\n\n- 없음\n\n### 확인 필요\n\n- 없음', pipeline.ts.read(path))
+        self.assertIn('### 바로잡은 내용\n\n- 없음\n\n### 확인 필요\n\n- 없음', self.summary())
+
+    def test_wrong_document_label_fails(self):
+        self.total()
+        self.finish()
+        path = '99_idea-total-summary/2027-01-02_110000_idea_Total_Summary.md'
+        pipeline.write(path, self.summary().replace('[짧은 문서](', '[상세 보고서](', 1))
+        _, out = pipeline.call(pipeline.ts.check, os.path.abspath(path), os.getcwd(), pipeline.load_runs({F: RID}))
+        self.assertIn('짧은 문서인지', out)
 
 
 if __name__ == '__main__':
