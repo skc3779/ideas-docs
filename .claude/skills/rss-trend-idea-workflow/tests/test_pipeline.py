@@ -99,9 +99,20 @@ def decision(scores=(3, 2, 2, 3), prefix=''):
             '누가언제얼마나': f'{name}을 매일 겪는다', '지금해결법': f'{name}은 직접 적는다(추정)', '해결방안': f'{name}으로 푼다',
             '수익모델': f'{name} 월 이용료(가설)',
             '기준': {c: ['충족', f'{name} {c} 이유'] for c in check_outputs.CRITERIA} | {'수익': ['부분', f'{name} 지출 근거 없음']},
-            '지출근거': [], '점수': score, '점수이유': f'{name}은 근거가 적다', '근거': [{'글': '15-01', '연결': f'{name}의 근거'}]}
+            '지출근거': [], '점수': score, '점수이유': f'{name}은 근거가 적다',
+            '근거': [{'글': '15-05' if name == 'Four' else '15-01', '연결': f'{name}의 근거'}]}
     return {'테마': [{'이름': '비용', '설명': '비용 부담이 나온다', '근거': ['15-01']}], '데이터한계': '글이 적다', '직전대비': '겹치지 않는다',
             '아이디어': [idea(c, n, k) for c, n, k in zip(check_outputs.CATEGORIES, NAMES, scores)]}
+
+
+def few(*names, source='', scores=(3, 2, 2, 3), prefix=''):
+    """names만 낸 결정표. 나머지 카테고리는 비운 이유를 적는다. source를 주면 모두 그 글에만 기댄다."""
+    d = decision(scores, prefix)
+    d['비운카테고리'] = {i['카테고리']: f"{i['이름']}을 뒷받침할 글이 없다." for i in d['아이디어'] if i['이름'] not in names}
+    d['아이디어'] = [i for i in d['아이디어'] if i['이름'] in names]
+    for i in d['아이디어'] if source else []:
+        i['근거'][0]['글'] = source
+    return d
 
 
 def plan(name, folder=F):
@@ -149,25 +160,30 @@ class Workspace(unittest.TestCase):
         """상세 수집까지 끝난 것으로 만든다."""
         path = f'{folder}/trends_data_1차_2027-01-02_095900.json'
         data = pipeline.load(path)
-        for it, state in zip(data, ('성공', '실패', '보류', '제외')):
+        for it, state in zip(data, ('성공', '실패', '보류', '제외', '성공')):
             it['수집상태'], it['요약정보'] = state, f'{state} 내용'
         pipeline.dump(f'{folder}/trends_data_2차_{RID}.json', data)
         pipeline.write(f'{self.work}/{folder}/2차.txt', f'{folder}/trends_data_2차_{RID}.json')
 
-    def to_decision(self):
-        self.put_list()
+    def to_decision(self, usable=2):
+        """아이디어 담당을 부른 데까지. 본문을 읽은 글은 15-01과 15-05이고 앞의 usable건만 쓸 수 있다."""
+        self.put_list(5)
         self.next()
-        self.judge('15-01 | 선택 | a', '15-02 | 선택 | b', '15-03 | 보류 | c', '제외 | 인사 소식 | 15-04')
+        self.judge('15-01 | 선택 | a', '15-02 | 선택 | b', '15-03 | 보류 | c', '제외 | 인사 소식 | 15-04', '15-05 | 선택 | d')
         self.assertIn('collect 본문', self.next())
         self.read_articles()
         self.assertIn('rss-analyze', self.next())
-        self.evidence(글성격='보도')
-        self.assertIn('rss-idea', self.next())
+        self.evidence(usable=usable)
+        out = self.next()
+        self.assertIn('rss-idea', out)
+        return out
 
-    def evidence(self, folder=F, **extra):
-        pipeline.dump(f'{self.work}/{folder}/근거표.json', [{
-            '글ID': '15-01', '본문확인': '일치', '실제불편': 'x', '크기': 'x', '지출신호': '없음', '기존해결법': '없음',
-            '쓸수있음': True, '이유': 'x', '글성격': '보도', **extra}])
+    def evidence(self, folder=F, usable=2, **extra):
+        """본문을 읽은 글의 근거표. extra는 첫 글에만 넣는다."""
+        rows = [{'글ID': g, '본문확인': '일치', '실제불편': 'x', '크기': 'x', '지출신호': '없음', '기존해결법': '없음',
+                 '쓸수있음': n < usable, '이유': 'x', '글성격': '보도'} for n, g in enumerate(self.run_().ok_items(folder))]
+        rows[0].update(extra)
+        pipeline.dump(f'{self.work}/{folder}/근거표.json', rows)
 
     def decide(self, d, folder=F):
         pipeline.dump(f'{self.work}/{folder}/결정표.json', d)
@@ -194,6 +210,7 @@ class Flow(Workspace):
         self.to_decision()
         material = pipeline.ts.read(f'{self.work}/{F}/자료.md')
         self.assertIn('https://a.com/news/1', material)
+        self.assertIn('https://a.com/news/5', material)
         for n in (2, 3, 4):
             self.assertNotIn(f'https://a.com/news/{n}', material)
         self.decide(decision())
@@ -206,7 +223,7 @@ class Flow(Workspace):
         self.assertNotIn('Four 문제다', order)
         self.write_picks()
         out = self.next()
-        for want in ('보고서 PASS', '=== 끝', f'자세한 문서를 쓴 아이디어: {F}/One', 'Software One 3점', '목록 4건 / 선택 2건'):
+        for want in ('보고서 PASS', '=== 끝', f'자세한 문서를 쓴 아이디어: {F}/One', 'Software One 3점', '목록 5건 / 선택 3건'):
             self.assertIn(want, out)
         self.assertEqual([reports.kind_of(pipeline.ts.read(self.doc(n))) for n in NAMES], [reports.FULL] + [reports.SHORT] * 3)
 
@@ -217,17 +234,18 @@ class Flow(Workspace):
         self.next()
         main = pipeline.ts.read(f'{F}/{RID}_idea_Main_Summary.md')
         d = self.run_().decision(F)
-        for want in ('비용 부담이 나온다', '겹치지 않는다', '본문을 읽은 글이 1건뿐이다. 글이 적다',
-                     '목록 4건 / 선택 2건 / 보류에서 더 연 글 0건 / 본문 성공 1건 / 실패 1건 / 제외 1건 / 보류 1건'):
+        for want in ('비용 부담이 나온다', '겹치지 않는다', '본문을 읽은 글이 2건뿐이다. 글이 적다',
+                     '## 3. 아이디어 제안 (4개)\n\n먼저 볼', '목록 5건 / 선택 3건 / 보류에서 더 연 글 0건 / 본문 성공 2건 / 실패 1건 / 제외 1건 / 보류 1건'):
             self.assertIn(want, main)
         for i in d['아이디어']:
             for k in ('한줄설명', '문제', '해결방안', '수익모델'):
                 self.assertIn(i[k], main)
         self.assertEqual((main.count('(자세한 문서)'), main.count('(짧은 문서)')), (1, 3))
+        self.assertNotIn('비운 카테고리', main)
         for i in d['아이디어'][1:]:
             text = pipeline.ts.read(self.doc(i['이름']))
             for want in [i[k] for k in ('한줄설명', '문제', '누가언제얼마나', '지금해결법', '해결방안', '수익모델', '점수이유')] + \
-                    [f'`{g}` — {why}' for g, why in i['기준'].values()] + ['성공 내용', i['근거'][0]['연결'], 'https://a.com/news/1']:
+                    [f'`{g}` — {why}' for g, why in i['기준'].values()] + ['성공 내용', i['근거'][0]['연결'], 'https://a.com/news/' + i['근거'][0]['글'][-1]]:
                 self.assertIn(want, text)
 
     def test_plan_for_wrong_idea_asks_only_for_the_missing_one(self):
@@ -363,9 +381,11 @@ class Flow(Workspace):
         data[1].update(수집상태='성공', 요약정보='로그인 안내')
         pipeline.dump(path, data)
         self.next()
-        rows = [{'글ID': '15-02', '쓸수있음': False, '이유': '본문이 아님'}]
         self.evidence()
-        pipeline.dump(f'{self.work}/{F}/근거표.json', pipeline.load(f'{self.work}/{F}/근거표.json') + rows)
+        rows = pipeline.load(f'{self.work}/{F}/근거표.json')
+        self.assertEqual([r['글ID'] for r in rows], ['15-01', '15-02'])
+        rows[1] = {'글ID': '15-02', '쓸수있음': False, '이유': '본문이 아님'}
+        pipeline.dump(f'{self.work}/{F}/근거표.json', rows)
         self.assertIn('rss-idea', self.next())
         text = pipeline.ts.read(f'{self.work}/{F}/아이디어자료.md')
         self.assertIn('쓸 수 있는 글 1건', text)
@@ -450,7 +470,7 @@ class Flow(Workspace):
         self.next()
         self.write_picks()
         path = f'{F}/{RID}_idea_Main_Summary.md'
-        pipeline.write(path, pipeline.ts.read(path).replace('목록 4건', '목록 2건'))
+        pipeline.write(path, pipeline.ts.read(path).replace('목록 5건', '목록 2건'))
         self.assertIn('수집 건수', ' '.join(pipeline.check_report(self.run_(), F)[0]))
 
     def test_rules_are_cut_by_role(self):
@@ -468,9 +488,9 @@ class ManyFolders(Workspace):
 
     def to_evidence(self):
         for f in self.FOLDERS:
-            pipeline.dump(self.put_list(folder=f), [item(f'{f}{n}') for n in range(1, 5)])
+            pipeline.dump(self.put_list(folder=f), [item(f'{f}{n}') for n in range(1, 6)])
         self.next()
-        self.judge(*(f'{f[:2]}-{n:02d} | 선택 | x' for f in self.FOLDERS for n in (1, 2)), '제외 | 그 밖 | '
+        self.judge(*(f'{f[:2]}-{n:02d} | 선택 | x' for f in self.FOLDERS for n in (1, 2, 5)), '제외 | 그 밖 | '
                    + ', '.join(f'{f[:2]}-{n:02d}' for f in self.FOLDERS for n in (3, 4)))
         self.next()
         for f in self.FOLDERS:
@@ -478,10 +498,10 @@ class ManyFolders(Workspace):
         return self.next()
 
     def evidence_of(self, f):
-        self.evidence(f, 글ID=f'{f[:2]}-01')
+        self.evidence(f)
 
     def decision_of(self, f, scores):
-        text = json.dumps(decision(scores, prefix=f'N{f[:2]}'), ensure_ascii=False).replace('15-01', f'{f[:2]}-01')
+        text = json.dumps(decision(scores, prefix=f'N{f[:2]}'), ensure_ascii=False).replace('15-0', f'{f[:2]}-0')
         pipeline.dump(f'{self.work}/{f}/결정표.json', json.loads(text))
 
     def test_one_collector_for_all_and_failed_folder_does_not_block_others(self):
@@ -805,6 +825,202 @@ class Corrections(Workspace):
         pipeline.write(path, self.summary().replace('[짧은 문서](', '[상세 보고서](', 1))
         _, out = pipeline.call(pipeline.ts.check, os.path.abspath(path), os.getcwd(), pipeline.load_runs({F: RID}))
         self.assertIn('짧은 문서인지', out)
+
+
+class FewIdeas(Workspace):
+    """기사 1건에만 기대면 아이디어는 1~2개, 아니면 4개다."""
+
+    def test_one_usable_article_gives_one_or_two(self):
+        out = self.to_decision(usable=1)
+        self.assertIn('결정표.json (쓸 수 있는 글이 1건뿐: 아이디어 1~2개)', self.order(out))
+        for names in (NAMES[:1], NAMES[2:3], NAMES[:2], NAMES[1:3]):
+            self.assertEqual(self.decide(few(*names, source='15-01')), [], names)
+        for names in ((), NAMES[:3], NAMES):
+            self.assertIn(f'1~2개여야 함 (현재 {len(names)}개)', ' '.join(self.decide(few(*names, source='15-01'))))
+
+    def test_many_articles_but_all_ideas_on_one(self):
+        self.assertNotIn('1건뿐', self.order(self.to_decision()).split('## 1.')[0])
+        for names in (NAMES[:3], NAMES):
+            self.assertIn('1~2개여야 함', ' '.join(self.decide(few(*names, source='15-05'))))
+        for names in (NAMES[:1], NAMES[:2]):
+            self.assertEqual(self.decide(few(*names, source='15-05')), [])
+
+    def test_two_articles_need_four_ideas(self):
+        self.to_decision()
+        self.assertEqual(self.decide(few(*NAMES)), [])
+        for names in (('One', 'Four'), ('One', 'Two', 'Four')):
+            self.assertIn(f'4개여야 함 (현재 {len(names)}개', ' '.join(self.decide(few(*names))))
+
+    def test_same_article_listed_twice_counts_once(self):
+        self.to_decision()
+        path = f'{F}/trends_data_2차_{RID}.json'
+        data = pipeline.load(path)
+        data[4]['원문링크'] = data[0]['원문링크']       # 목록 주소는 다르고 원문이 같은 글
+        pipeline.dump(path, data)
+        self.assertIn('1~2개여야 함 (현재 4개)', ' '.join(self.decide(decision())))
+
+    def test_empty_categories_need_a_reason_each(self):
+        self.to_decision()
+        for change in ({}, {'Media': 'x'}, {'DataAI': 'x', 'ITServices': 'x', 'Media': ''}, 'DataAI, ITServices, Media',
+                       {c: 'x' for c in check_outputs.CATEGORIES}):
+            self.assertTrue(self.decide({**few('One'), '비운카테고리': change}), change)
+        self.assertIn('비운카테고리', ' '.join(self.decide({**decision(), '비운카테고리': {'Media': 'x'}})))
+        twice = few('One', 'Two')
+        twice['아이디어'][1]['카테고리'] = 'Software'
+        self.assertIn('한 카테고리에 하나까지', ' '.join(self.decide(twice)))
+
+    def test_whole_run_with_one_idea(self):
+        self.to_decision(usable=1)
+        self.decide(few('Three', source='15-01'))
+        self.plans(plan('Three'))
+        self.assertIn('rss-write', self.next())
+        self.write_picks()
+        out = self.next('--resume')
+        line = '낸 아이디어: 1개. 비운 카테고리: `Software` — One을 뒷받침할 글이 없다; `DataAI` — Two을 뒷받침할 글이 없다; `Media` — Four을 뒷받침할 글이 없다'
+        for want in ('보고서 PASS', f'자세한 문서를 쓴 아이디어: {F}/Three', 'ITServices Three 2점\n  ' + line):
+            self.assertIn(want, out)
+        main = f'{F}/{RID}_idea_Main_Summary.md'
+        self.assertEqual(sorted(n for n in os.listdir(F) if n.endswith('.md')),
+                         [f'{RID}_idea_ITServices_Three.md', os.path.basename(main)])
+        good = pipeline.ts.read(main)
+        self.assertIn('## 3. 아이디어 제안 (1개)\n\n- **' + line.replace('어:', '어**:', 1) + '\n\n먼저 볼', good)
+        for old, new in (('제안 (1개)', '제안 (4개)'), ('어**: 1개', '어**: 2개'), ('`Media` — ', '`Media`'), ('- **낸 아이디어**', '- 낸 아이디어')):
+            self.assertIn(old, good)
+            pipeline.write(main, good.replace(old, new))
+            self.assertIn('아이디어', ' '.join(pipeline.check_report(self.run_(), F)[0]), new)
+        pipeline.write(main, good)
+        self.assertEqual(pipeline.check_report(self.run_(), F), ([], []))
+
+    def test_no_usable_article_stops_folder(self):
+        self.to_decision(usable=0)
+        self.decide(few('One'))
+        self.assertIn('쓸 수 있는 글이 아님', self.next())
+        self.assertEqual(self.decide({**few(), '테마': [{'이름': '없음', '설명': '없음', '근거': []}]}), ['쓸 수 있는 글이 0건이라 아이디어를 낼 수 없음'])
+        out = self.next()
+        self.assertIn(f'{F}: 중단 (아이디어 단계 실패: 쓸 수 있는 글이 0건', out)
+        self.assertFalse([n for n in os.listdir(F) if n.endswith('.md')])
+
+
+class CheckedFiles(Workspace):
+    """check_outputs.py만 따로 돌릴 때. 새 규칙은 정한 실행시간부터 적용한다."""
+    OLD = '2027-01-01_235959'
+
+    def check(self, d, rid):
+        """그 실행시간으로 보고서를 만들어 검사한 [FAIL] 줄."""
+        for n in os.listdir(F):
+            if n.endswith('.md') or '2차' in n:
+                os.remove(f'{F}/{n}')
+        rows = [{**item(n), '글ID': f'15-0{n}', '수집상태': '성공', '요약정보': f'{n}번 글. 더 보기 https://a.com/news/{6 - n}'} for n in (1, 5)]
+        pipeline.dump(f'{F}/trends_data_2차_{rid}.json', rows)
+        items = {it['글ID']: it for it in rows}
+        for i in d['아이디어']:
+            pipeline.write(f'{F}/{reports.doc_name(rid, i)}', reports.short_doc(rid, i, items))
+        pipeline.write(f'{F}/{rid}_idea_Main_Summary.md', reports.main_doc(rid, F, d, rows, {'피드': ''}, ('없음', {})))
+        return [ln for ln in pipeline.ts.run_folder_check(F, rid)[1].splitlines() if ln.startswith('[FAIL]')]
+
+    def test_new_runs_follow_the_count_rule(self):
+        for names, source, want in (
+                (NAMES[:1], '15-01', ''), (NAMES[:2], '15-01', ''), (NAMES[:3], '15-01', '1~2개여야 함 (현재 3개)'),
+                (NAMES, '15-01', '1~2개여야 함 (현재 4개)'), (NAMES, '', ''), (('One', 'Four'), '', '4개여야 함 (현재 2개'),
+                (('One', 'Two', 'Four'), '', '4개여야 함 (현재 3개')):
+            for rid in (check_outputs.COUNT_RULE_SINCE, RID):
+                fails = self.check(few(*names, source=source), rid)
+                self.assertEqual(len(fails), int(bool(want)), (names, source, fails))
+                self.assertIn(want, ' '.join(fails))
+
+    def test_past_runs_keep_their_own_rule(self):
+        self.assertEqual(self.check(few(*NAMES, source='15-01'), self.OLD), [])
+        fails = self.check(few('One', 'Two', source='15-01'), self.OLD)
+        self.assertEqual(len(fails), 2)
+        self.assertIn('ITServices 상세 파일이 정확히 1개여야 함', fails[0])
+
+    def test_stray_document_fails(self):
+        self.check(few('One', 'Two', source='15-01'), RID)
+        text = pipeline.ts.read(f'{F}/{RID}_idea_DataAI_Two.md')
+        pipeline.write(f'{F}/{RID}_idea_Media_Stray.md', text)
+        out = pipeline.ts.run_folder_check(F, RID)[1]
+        for want in ('1~2개여야 함 (현재 3개)', '실제 문서(3개)와 다름', '비운 카테고리(ITServices)'):
+            self.assertIn(want, out)
+
+
+class MixedTotal(Workspace):
+    """4개를 낸 폴더와 줄인 폴더가 섞인 종합 보고서."""
+    OTHER = '16_test'
+    FOLDERS, ARGS = (F, OTHER), ('all',)
+    TOTAL = '99_idea-total-summary/2027-01-02_110000_idea_Total_Summary.md'
+    WRONG, RIGHT = '등유가 리터당 1230원이라 근거가 없다', '등유가 리터당 1320원이라 근거가 없다'
+
+    def to_total(self, first, second, picks):
+        """종합 담당을 부른 데까지. 16_test는 쓸 수 있는 글이 1건뿐이다."""
+        for f in self.FOLDERS:
+            pipeline.dump(self.put_list(folder=f), [item(f'{f[:2]}{n}') for n in range(1, 6)])
+        self.next()
+        self.judge(*(f'{f[:2]}-0{n} | 선택 | x' for f in self.FOLDERS for n in (1, 2, 5)), '제외 | 그 밖 | 15-03 15-04 16-03 16-04')
+        self.next()
+        for f in self.FOLDERS:
+            self.read_articles(f)
+        path = f'{self.OTHER}/trends_data_2차_{RID}.json'
+        data = pipeline.load(path)
+        data[0]['요약정보'] = '등유는 리터당 1320원이다.'
+        pipeline.dump(path, data)
+        self.next()
+        self.evidence(F)
+        self.evidence(self.OTHER, usable=1)
+        order = self.order(self.next()).split('## 1.')[0]
+        self.assertEqual(order.count('1건뿐'), 1)
+        self.assertRegex(order, r'16_test/결정표\.json \(쓸 수 있는 글이 1건뿐')
+        self.assertEqual(self.decide(first, F), [])
+        self.assertEqual(self.decide(json.loads(json.dumps(second).replace('15-0', '16-0')), self.OTHER), [])
+        self.plans(*(plan(n, f) for f, n in picks))
+        self.assertIn('rss-write', self.next())
+        self.assertEqual([tuple(x) for x in self.run_().conf['추천']], picks)
+        self.write_picks()
+        out = self.next()
+        self.assertEqual(out.count('보고서 PASS'), 2)
+        self.assertIn('rss-total', out)
+
+    def finish(self, *fixes, names=()):
+        pipeline.dump(f'{self.work}/수정표.json', {'고칠것': list(fixes), '확인필요': []})
+        pipeline.dump(f'{self.work}/종합글.json', {'추천이유': {n: '고른 이유' for n in names}, '추천없음': '', '겹침': [], '추정': '가격은 가설이다'})
+        conf = pipeline.load(f'{self.work}/run.json')
+        pipeline.dump(f'{self.work}/run.json', {**conf, '종합파일': self.TOTAL})
+        return self.next()
+
+    def recheck(self):
+        return pipeline.call(pipeline.ts.check, os.path.abspath(self.TOTAL), os.getcwd(), pipeline.load_runs({f: RID for f in self.FOLDERS}))[1]
+
+    def test_counts_and_tables_match_the_real_documents(self):
+        second = few('NTwo', source='15-01', scores=(3, 3, 2, 2), prefix='N')
+        second['비운카테고리']['Media'] = self.WRONG
+        self.to_total(decision(), second, [(F, 'One'), (F, 'Four'), (self.OTHER, 'NTwo')])
+        self.assertIn(f'- 비운 카테고리 Media: {self.WRONG}', pipeline.ts.read(f'{self.work}/{self.OTHER}/대조.md'))
+        out = self.finish({'폴더': self.OTHER, '내용': '등유 값이 틀림', '근거글': '16-01', '원문': '등유는 리터당 1320원',
+                           '고침': [{'전': self.WRONG, '후': self.RIGHT}]}, names=('One', 'Four', 'NTwo'))
+        for want in ('(PASS', '고침 1건', '비운 카테고리: `Software`'):
+            self.assertIn(want, out)
+        self.assertIn(self.RIGHT, pipeline.ts.read(f'{self.OTHER}/{RID}_idea_Main_Summary.md'))
+        text = pipeline.ts.read(self.TOTAL)
+        self.assertIn('아이디어 5개 (근거 기사가 1건뿐이라 줄인 폴더: `16_test` 1개)', text)
+        rest = text.split('## 3. 나머지')[1].split('## 4.')[0]
+        self.assertEqual(rest.count('[짧은 문서]('), 2)
+        self.assertIn('PASS', self.recheck())
+        for old, new in (('아이디어 5개', '아이디어 8개'), (', 아이디어 5개', '')):
+            pipeline.write(self.TOTAL, text.replace(old, new))
+            self.assertIn('합계의 아이디어 수가 실제(5개)와 다름', self.recheck())
+        pipeline.write(self.TOTAL, text)
+        conf = pipeline.load(f'{self.work}/run.json')
+        conf.pop('종합통과')
+        pipeline.dump(f'{self.work}/run.json', conf)
+        self.assertIn('=== 끝', self.next('--resume'))
+        self.assertEqual(pipeline.ts.read(self.TOTAL), text)
+
+    def test_fewer_ideas_than_recommendations(self):
+        self.to_total(few('One', source='15-05'), few('NTwo', source='15-01', prefix='N'), [(F, 'One'), (self.OTHER, 'NTwo')])
+        self.assertIn('(PASS', self.finish(names=('One', 'NTwo')))
+        text = pipeline.ts.read(self.TOTAL)
+        self.assertIn('아이디어 2개 (근거 기사가 1건뿐이라 줄인 폴더: `15_test` 1개, `16_test` 1개)', text)
+        self.assertIn('### [2] NTwo', text)
+        self.assertIn('PASS', self.recheck())
 
 
 if __name__ == '__main__':

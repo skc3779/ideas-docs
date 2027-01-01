@@ -6,7 +6,7 @@
 import os
 import re
 
-from check_outputs import CATEGORIES, CRITERIA, SHORT_MARK, count_line
+from check_outputs import CATEGORIES, CRITERIA, SHORT_MARK, count_line, empty_line
 from total_summary import NO_SCORE, cell, is_ok, item_url, picked, read, score_text
 
 TEMPLATES = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "templates")
@@ -106,6 +106,7 @@ def main_doc(run_id, folder, d, rows, feeds, previous):
     return fill("main-summary.md", {
         "RUN_ID": run_id, "수집일시": f"{run_id[:10]} {run_id[11:13]}:{run_id[13:15]}:{run_id[15:17]}", "폴더": folder,
         "소스": ", ".join(feeds), "건수": count_line(rows), "데이터한계": " ".join(limits), "테마": "\n".join(themes),
+        "개수": len(d["아이디어"]), "비움": f"\n{empty_line(len(d['아이디어']), d['비운카테고리'])}\n" if d.get("비운카테고리") else "",
         "아이디어": "\n".join(ideas).rstrip(), "평가표": "\n".join(table),
         "직전실행": f"`{prev}` ({', '.join(names)})" if names else prev, "직전대비": d["직전대비"],
         "글표": "\n".join(f"| {n} | {cell(it['source'])} | {cell(one_line(it['title']))} | {cell(item_url(it))} | {it['수집상태']} |"
@@ -124,6 +125,7 @@ def total_doc(stamp, runs, decisions, picks, words, notes, log):
     info = {(f, i["이름"]): i for f, d in decisions.items() for i in d["아이디어"]}
     ideas = {(i["folder"], i["name"]): (link, i, r) for r in runs for link, i in r["ideas"].items()}
     rows, total = [], dict.fromkeys(("목록", "선택", "성공", "제외"), 0)
+    fewer = ", ".join(f"`{f}` {len(d['아이디어'])}개" for f, d in decisions.items() if len(d["아이디어"]) < len(CATEGORIES))
     for r in runs:
         chosen, dropped = picked(r["items"]) or ("-", "-")
         rows.append(f"| `{r['folder']}` | `{r['run_id']}` | {len(r['items'])} | {chosen} | {r['ok']} | {dropped} | "
@@ -148,7 +150,7 @@ def total_doc(stamp, runs, decisions, picks, words, notes, log):
     return fill("total-summary.md", {
         "시각": stamp, "개요": "\n".join(rows),
         "합계": f"폴더 {len(runs)}개, 목록 {total['목록']}건, 선택 {total['선택']}건, 본문 성공 {total['성공']}건, "
-                f"제외 {total['제외']}건, 아이디어 {len(ideas)}개",
+                f"제외 {total['제외']}건, 아이디어 {len(ideas)}개" + (f" (근거 기사가 1건뿐이라 줄인 폴더: {fewer})" if fewer else ""),
         "빠진폴더": notes["빠진폴더"], "추천": "\n".join(chosen).rstrip() or f"추천 없음. {words['추천없음']}",
         "나머지": "\n".join(
             f"| {i['name']} | {cell(i['desc'])} | `{i['folder']}` | {i['cat']} | {score_text(i['score'])} | "

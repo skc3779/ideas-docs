@@ -35,7 +35,7 @@ from urllib.parse import urlparse
 import corrections as fix
 import reports
 import total_summary as ts  # 출력 UTF-8 설정도 함께 적용된다
-from check_outputs import CATEGORIES, CRITERIA, count_line, norm_url
+from check_outputs import CATEGORIES, CRITERIA, ONE_ARTICLE_MAX, count_error, count_line, norm_url
 from reports import SCORE_LINES, doc_name, one_line
 
 SCRIPTS = ".claude/skills/rss-trend-idea-workflow/scripts"
@@ -452,17 +452,26 @@ def tidy(node):
 
 @odd_shape_is_error
 def check_decision(run, folder):
-    """점수 상한, 근거, 수익 판정처럼 규칙으로 정해진 것을 검사한다."""
+    """아이디어 수, 점수 상한, 근거, 수익 판정처럼 규칙으로 정해진 것을 검사한다."""
     raw, errs = try_json(run.path(folder, "결정표.json"))
     if errs:
         return errs
     d = tidy(raw)
     ideas = d.get("아이디어") if isinstance(d, dict) else None
-    if not isinstance(ideas, list) or sorted(str(i.get("카테고리")) for i in ideas) != sorted(CATEGORIES):
-        return [f"아이디어는 {', '.join(CATEGORIES)}에 하나씩 4개여야 함"]
+    made = Counter(str(i.get("카테고리")) for i in ideas) if isinstance(ideas, list) else {"": 1}
+    if set(made) - set(CATEGORIES) or max(made.values(), default=1) > 1:
+        return [f"아이디어의 카테고리는 {', '.join(CATEGORIES)} 중 하나이고, 한 카테고리에 하나까지임"]
     ideas.sort(key=lambda i: CATEGORIES.index(i["카테고리"]))
     evidence = {r["글ID"]: r for r in load(run.path(folder, "근거표.json"))}
     usable = {g for g, r in evidence.items() if r["쓸수있음"]}
+    items = run.ok_items(folder)
+    based_on = {norm_url(ts.item_url(items[e["글"]])) for i in ideas for e in i.get("근거") or [] if e.get("글") in usable}
+    why = count_error(run.run_id(folder), len(ideas), len(based_on))
+    if why or not usable:
+        errs.append(f"{why}. 이 폴더에서 쓸 수 있는 글은 {len(usable)}건" if usable else "쓸 수 있는 글이 0건이라 아이디어를 낼 수 없음")
+    empty, reasons = [c for c in CATEGORIES if c not in made], d.get("비운카테고리") or {}
+    if sorted(reasons) != sorted(empty) or not all(isinstance(v, str) and v for v in reasons.values()):
+        errs.append(f"비운카테고리에는 아이디어를 내지 않은 카테고리({', '.join(empty) or '없음'})만 이유와 함께 적어야 함")
     if not isinstance(d.get("테마"), list) or not d["테마"]:
         errs.append("테마가 없음")
     errs += [f"{k} 항목이 없음" for k in ("데이터한계", "직전대비") if not d.get(k)]
@@ -585,7 +594,8 @@ def idea_text(run, todo):
     done = [(f, i) for f in run.alive() if f not in todo for i in run.decision(f)["아이디어"]]
     return "\n".join([
         "## 폴더 (자료를 모두 읽은 뒤에 정한다)",
-        *(f"- 자료 {run.work}/{f}/아이디어자료.md → 결정표 {run.work}/{f}/결정표.json" for f in todo),
+        *(f"- 자료 {run.work}/{f}/아이디어자료.md → 결정표 {run.work}/{f}/결정표.json"
+          + (f" (쓸 수 있는 글이 1건뿐: 아이디어 1~{ONE_ARTICLE_MAX}개)" if len(run.usable(f)) == 1 else "") for f in todo),
         f"\n상세계획: {run.work}/상세계획.json (모든 폴더를 합친 추천 순서에서 앞의 {pick_count(run)}개)",
         *(["\n## 이미 정한 아이디어 (고치지 말고 겹치지 않게만 한다. 추천 순서에는 함께 넣는다)"]
           + [f"- {f} / {i['이름']}: {i['한줄설명']} ({i['점수']}점, "
@@ -842,6 +852,7 @@ def make_compare(run, folder):
     for gid in run.usable(folder):
         out += ["", f"### {gid}", *article_lines(items[gid], f"- 링크: {ts.item_url(items[gid])}")]
     out += ["", "## 보고서에 그대로 실린 문장", f"- 데이터 한계: {d['데이터한계']}", f"- 직전 대비: {d['직전대비']}",
+            *(f"- 비운 카테고리 {c}: {why}" for c, why in (d.get("비운카테고리") or {}).items()),
             *(f"- 테마 {t['이름']}: {t['설명']}" for t in d["테마"])]
     for i in d["아이디어"]:
         kind = reports.FULL if i.get("자세히") else reports.SHORT
@@ -1039,7 +1050,10 @@ def summary(run):
         state = "FAIL" if f in run.conf.get("검증실패", []) else f"PASS (경고 {len(run.conf['보고서통과'].get(f, []))}건)"
         print(f"{f}: RUN_ID {run.run_id(f)}, {count_line(load(run.pointer(f, '2차')))}, 보고서 {state}, "
               f"{slash(f, run.run_id(f) + '_idea_Main_Summary.md')}")
-        print("  " + ", ".join(f"{i['카테고리']} {i['이름']} {i['점수']}점" for i in run.decision(f)["아이디어"]))
+        d = run.decision(f)
+        print("  " + ", ".join(f"{i['카테고리']} {i['이름']} {i['점수']}점" for i in d["아이디어"]))
+        if d.get("비운카테고리"):
+            print("  " + reports.empty_line(len(d["아이디어"]), d["비운카테고리"])[2:].replace("**", ""))
     for f, why in run.conf["건너뜀"].items():
         print(f"{f}: 건너뜀 ({why})")
     print("실제 쓴 모델:")

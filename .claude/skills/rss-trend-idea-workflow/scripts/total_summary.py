@@ -8,6 +8,7 @@
 검사 항목
   [FAIL] 위치와 파일명, 첫 줄 `실행시간 : {시각}`, 시각이 폴더별 RUN_ID보다 늦음, 99 폴더에 rss-feeds.json 없음
   [FAIL] 실행 개요 표의 폴더·RUN_ID·수집(목록)·선택·성공·제외 수·검증 결과·Main Summary 링크가 실제와 같음
+  [FAIL] `합계`에 적은 아이디어 수가 실제 상세 보고서 수와 같음
   [FAIL] 대상 폴더의 아이디어가 추천과 나머지 표를 합쳐 정확히 한 번씩 있음
   [FAIL] 점수·한 줄 설명·폴더·카테고리가 상세 보고서와 같음
   [FAIL] 추천이 점수가 높은 것부터이고, check_outputs.py가 FAIL인 폴더의 아이디어가 추천에 없음
@@ -252,6 +253,9 @@ def check(path, root, runs):
                         "text": " ".join(row.values())})
 
     ideas = {link: i for r in runs for link, i in r["ideas"].items()}
+    said = re.search(r"(?m)^- \*\*합계\*\*:.*?아이디어 (\d+)개", overview)
+    if not said or int(said[1]) != len(ideas):
+        fails.append(f"합계의 아이디어 수가 실제({len(ideas)}개)와 다름 (현재: {said[1] + '개' if said else '없음'})")
     count = dict.fromkeys(ideas, 0)
     held = set(HELD_RE.findall(text))      # 사실을 확인하지 못해 추천에서 뺀 (폴더, 이름)
     pick_scores, rest_scores = [], []

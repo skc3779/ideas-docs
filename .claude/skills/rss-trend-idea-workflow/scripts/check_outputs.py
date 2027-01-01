@@ -1,12 +1,15 @@
-"""Step 3 결과물(마크다운 5개) 검증기.
+"""Step 3 결과물(메인 보고서와 아이디어 문서) 검증기.
 
 사용 예:
     python .claude/skills/rss-trend-idea-workflow/scripts/check_outputs.py -f 10_idea-google-search
     python .claude/skills/rss-trend-idea-workflow/scripts/check_outputs.py -f 10_idea-google-search -r 2026-07-04_142224
 
 검사 항목
-  [FAIL] 파일 5개 규칙: {실행시간}_idea_Main_Summary.md + 카테고리별 1개씩
+  [FAIL] 파일 규칙: {실행시간}_idea_Main_Summary.md + 아이디어마다 1개. 한 카테고리에 2개는 안 됨
          ({실행시간}_idea_Software_*.md / _DataAI_* / _ITServices_* / _Media_*)
+  [FAIL] 아이디어 수: 카테고리마다 1개씩 4개. 모든 아이디어가 기사 1건에만 기대면 1~2개
+         (COUNT_RULE_SINCE 전의 실행은 그때 규칙대로 늘 4개)
+  [FAIL] 메인 파일에 적은 아이디어 수와 비운 카테고리가 실제 문서와 같음
   [FAIL] 모든 파일 첫 줄이 `실행시간 : {실행시간}`
   [FAIL] 상세 파일마다 실현 가능성 점수(`N / 5`)가 있고 정수 1~5
   [FAIL] 상세 파일마다 2차 JSON에 실제로 존재하는 근거 링크가 1개 이상
@@ -32,6 +35,8 @@ from collections import Counter
 
 CATEGORIES = ["Software", "DataAI", "ITServices", "Media"]
 CRITERIA = ["실제 불편", "크기", "수익", "끌림", "실현성"]    # 생활 유익성 기준
+COUNT_RULE_SINCE = "2027-01-02_000000"     # 이 실행시간부터 아래 상한을 적용한다. 지난 결과는 그때 규칙으로 본다
+ONE_ARTICLE_MAX = 2                         # 모든 아이디어가 기사 1건에만 기댈 때 낼 수 있는 수
 SHORT_MARK = "> 짧은 문서:"      # 추천이 아닌 아이디어의 상세 파일에 있는 줄 (templates/idea-short.md)
 UNREAD = ("제외", "보류")     # 판단 단계에서 열지 않기로 한 글의 수집상태
 URL_RE = re.compile(r"https?://[^\s)\]>\"'|]+")
@@ -57,6 +62,31 @@ def count_line(items):
             f"본문 성공 {state['성공']}건 / 실패 {state['실패']}건 / 제외 {state['제외']}건 / 보류 {state['보류']}건")
 
 
+def count_error(run_id, ideas, articles):
+    """아이디어 수가 근거 기사 수와 맞지 않으면 그 이유. 결정표 검사(pipeline.py)도 이 함수를 쓴다.
+    articles는 모든 아이디어가 근거로 댄 서로 다른 기사 수다. 쓸 수 있는 기사가 1건뿐이면 늘 1이다."""
+    if run_id < COUNT_RULE_SINCE or articles > 1:
+        return "" if ideas == len(CATEGORIES) else f"아이디어는 카테고리마다 하나씩 {len(CATEGORIES)}개여야 함 (현재 {ideas}개, 근거 기사 {articles}건)"
+    return "" if 1 <= ideas <= ONE_ARTICLE_MAX else \
+        f"모든 아이디어가 기사 1건에만 기대면 1~{ONE_ARTICLE_MAX}개여야 함 (현재 {ideas}개)"
+
+
+def empty_line(ideas, reasons):
+    """비운 카테고리가 있을 때 메인 파일에 적는 한 줄. reasons는 {카테고리: 이유}."""
+    return f"- **낸 아이디어**: {ideas}개. 비운 카테고리: " + "; ".join(f"`{c}` — {why.rstrip('. ')}" for c, why in reasons.items())
+
+
+def main_count_errors(name, text, made):
+    """메인 파일에 적은 아이디어 수와 비운 카테고리가 실제 문서와 다르면 그 이유. made는 {카테고리: [문서]}."""
+    total, empty = sum(map(len, made.values())), [c for c, docs in made.items() if not docs]
+    head = re.search(r"(?m)^## .*아이디어 제안 \((\d+)개\)", text)
+    errs = [] if head and int(head[1]) == total else [f"{name}: `아이디어 제안 (N개)`의 수가 실제 문서({total}개)와 다름"]
+    line = next((ln for ln in text.splitlines() if ln.startswith("- **낸 아이디어**")), "")
+    if [c for c in CATEGORIES if re.search(rf"`{c}` — \S", line)] != empty or empty and not line.startswith(f"- **낸 아이디어**: {total}개."):
+        errs.append(f"{name}: `낸 아이디어` 줄에 아이디어 수({total}개)와 비운 카테고리({', '.join(empty) or '없음'})의 이유를 적어야 함")
+    return errs
+
+
 def main():
     args = parse_args()
     fails, warns = [], []
@@ -75,6 +105,7 @@ def main():
         items = items.get("data", [])
 
     ok_urls, failed_urls, unread_urls = set(), set(), set()
+    article_of = {}         # 주소 → 기사. 목록 주소와 원문 주소는 한 기사다
     unread_titles = {it.get("title", "") for it in items if it.get("수집상태") in UNREAD}
     unread_titles -= {it.get("title", "") for it in items if it.get("수집상태") not in UNREAD}
     for it in items:
@@ -85,6 +116,8 @@ def main():
         for key in ("link", "원문링크"):
             if it.get(key):
                 (failed_urls if failed else ok_urls).add(norm_url(it[key]))
+                if not failed:
+                    article_of[norm_url(it[key])] = norm_url(it.get("원문링크") or it[key])
     known_urls = ok_urls | failed_urls
     unread_urls -= known_urls
 
@@ -95,18 +128,20 @@ def main():
     names = [os.path.basename(m) for m in md_files]
     main_name = f"{run_id}_idea_Main_Summary.md"
 
-    # 1) 파일 5개 규칙
+    # 1) 파일 규칙
+    counted = run_id >= COUNT_RULE_SINCE
     if main_name not in names:
         fails.append(f"메인 파일 없음: {main_name}")
-    for cat in CATEGORIES:
-        hits = [n for n in names if n.startswith(f"{run_id}_idea_{cat}_")]
-        if len(hits) != 1:
+    made = {cat: [n for n in names if n.startswith(f"{run_id}_idea_{cat}_")] for cat in CATEGORIES}
+    for cat, hits in made.items():
+        if len(hits) > 1 or not hits and not counted:
             fails.append(f"{cat} 상세 파일이 정확히 1개여야 함 (현재 {len(hits)}개: {hits})")
     extra = [n for n in names if n != main_name and not any(n.startswith(f"{run_id}_idea_{c}_") for c in CATEGORIES)]
     if extra:
         fails.append(f"규칙에 맞지 않는 파일명: {extra}")
 
     # 2) 파일별 내용 검사
+    based_on = set()        # 모든 아이디어가 근거로 댄 기사
     for path in md_files:
         name = os.path.basename(path)
         with open(path, encoding="utf-8") as f:
@@ -136,9 +171,13 @@ def main():
         if bad_evidence:
             warns.append(f"{name}: 요약 실패 항목을 근거로 인용 → {sorted(bad_evidence)[:3]}")
 
+        if name == main_name and counted:
+            fails += main_count_errors(name, text, made)
         if name != main_name:
-            # 기사에서 따온 `4.7/5` 같은 평점은 아이디어 점수가 아니다
-            scores = SCORE_RE.findall("\n".join(ln for ln in text.splitlines() if not ln.startswith("- **요약정보**")))
+            # 기사에서 따온 말은 뺀다. `4.7/5` 같은 평점은 점수가 아니고, 기사 속 주소는 근거가 아니다
+            own = "\n".join(ln for ln in text.splitlines() if not ln.startswith("- **요약정보**"))
+            based_on |= {article_of[u] for u in map(norm_url, URL_RE.findall(own)) if u in article_of}
+            scores = SCORE_RE.findall(own)
             if not scores:
                 fails.append(f"{name}: 실현 가능성 점수(`N / 5`) 표기 없음")
             for s in scores:
@@ -146,6 +185,12 @@ def main():
                 if not v.is_integer() or not 1 <= v <= 5:
                     fails.append(f"{name}: 점수는 1~5 정수여야 함 (발견: {s} / 5)")
                     break
+
+    # 3) 아이디어 수
+    if counted:
+        why = count_error(run_id, sum(map(len, made.values())), len(based_on))
+        if why:
+            fails.append(why)
 
     for w in warns:
         print(f"[WARN] {w}")
