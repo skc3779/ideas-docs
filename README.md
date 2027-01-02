@@ -74,6 +74,7 @@ Claude Code 스킬(v2)은 수집·분석·작성을 Sonnet 5.6이, 판단·아�
 │   ├── rss-feeds.json
 │   └── *.md
 │
+├── 16_idea-games/                      # 🎮 게임 기획 문서 (수집 대상 아님)
 └── 99_idea-total-summary/              # ⭐ all 실행 결과를 하나로 묶은 종합 파일 (수집 대상 아님)
     └── *_idea_Total_Summary.md
 ```
